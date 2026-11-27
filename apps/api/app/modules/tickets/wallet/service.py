@@ -1,4 +1,5 @@
 
+import json
 from pathlib import Path
 
 from app.core.config import API_ROOT, Settings, settings
@@ -42,6 +43,37 @@ def _read_file(path: str | None) -> bytes:
         ) from exc
 
 
+def _google_credentials(config: Settings) -> tuple[str, str]:
+    """
+    Devuelve el correo y la llave privada de la cuenta de servicio.
+
+    Acepta el archivo JSON que descarga Google Cloud tal cual, o una llave en
+    formato PEM junto con el correo configurado aparte.
+    """
+
+    content = _read_file(config.google_wallet_private_key_path).decode("utf-8")
+
+    if content.lstrip().startswith("{"):
+        try:
+            key_file = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise WalletConfigurationError(
+                "El archivo de la cuenta de servicio de Google no es válido."
+            ) from exc
+
+        private_key = key_file.get("private_key")
+        email = config.google_wallet_service_account_email or key_file.get(
+            "client_email"
+        )
+        if not isinstance(private_key, str) or not isinstance(email, str):
+            raise WalletConfigurationError(
+                "El archivo de la cuenta de servicio de Google no es válido."
+            )
+        return _required(email), private_key
+
+    return _required(config.google_wallet_service_account_email), content
+
+
 def build_google_wallet_link(
     ticket: TicketRead,
     config: Settings = settings,
@@ -51,12 +83,9 @@ def build_google_wallet_link(
     data = build_wallet_ticket_data(ticket)
 
     issuer_id = _required(config.google_wallet_issuer_id)
-    email = _required(config.google_wallet_service_account_email)
 
     try:
-        private_key = _read_file(
-            config.google_wallet_private_key_path
-        ).decode("utf-8")
+        email, private_key = _google_credentials(config)
 
         return create_google_wallet_url(
             data,
