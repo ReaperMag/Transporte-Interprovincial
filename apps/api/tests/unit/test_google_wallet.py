@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from app.modules.tickets.wallet.common import WalletTicketData
 from app.modules.tickets.wallet.google import (
     GoogleWalletError,
+    build_google_wallet_class,
     build_google_wallet_object,
     create_google_wallet_url,
 )
@@ -89,6 +90,23 @@ class GoogleWalletTests(unittest.TestCase):
             claims["payload"]["genericObjects"][0]["id"],
             "123456.ticket_15",
         )
+        self.assertEqual(
+            claims["payload"]["genericClasses"],
+            [{"id": "123456.interprovincial_ticket"}],
+        )
+
+    def test_construye_clase_del_pase(self):
+        self.assertEqual(
+            build_google_wallet_class(issuer_id="123456"),
+            {"id": "123456.interprovincial_ticket"},
+        )
+
+    def test_rechaza_clase_invalida(self):
+        with self.assertRaises(GoogleWalletError):
+            build_google_wallet_class(
+                issuer_id="123456",
+                class_suffix="clase con espacios",
+            )
 
     def test_rechaza_emisor_invalido(self):
         with self.assertRaises(GoogleWalletError):
