@@ -39,6 +39,9 @@ class Settings(BaseSettings):
 
     # Origen permitido para solicitudes autenticadas en desarrollo
     frontend_origin: str = "http://localhost:5173"
+    # Dirección pública del sistema para los enlaces que van en los correos.
+    # Si no se configura se usa frontend_origin.
+    public_app_url: str | None = None
 
     # Archivos subidos (comprobantes y documentos). La carpeta es relativa a apps/api.
     uploads_dir: str = "uploads"

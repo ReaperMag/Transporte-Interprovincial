@@ -166,6 +166,13 @@ def get_ticket_reservation(db: Session, ticket: Ticket) -> Reservation | None:
     return db.get(Reservation, seat.reservation_id)
 
 
+def get_ticket_by_code(db: Session, code: str) -> Ticket:
+    ticket = db.scalar(select(Ticket).where(Ticket.code == code))
+    if ticket is None:
+        raise TicketNotFoundError("Boleto no encontrado.")
+    return ticket
+
+
 def get_ticket(db: Session, ticket_id: int) -> Ticket:
     ticket = db.get(Ticket, ticket_id)
     if ticket is None:

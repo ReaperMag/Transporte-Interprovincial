@@ -1,6 +1,7 @@
 
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 from app.core.config import API_ROOT, Settings, settings
 from app.modules.tickets.schemas import TicketRead
@@ -72,6 +73,27 @@ def _google_credentials(config: Settings) -> tuple[str, str]:
         return _required(email), private_key
 
     return _required(config.google_wallet_service_account_email), content
+
+
+def google_wallet_is_configured(config: Settings = settings) -> bool:
+    """Indica si hay datos de Google Wallet, sin validar las credenciales."""
+
+    return bool(
+        config.google_wallet_issuer_id and config.google_wallet_private_key_path
+    )
+
+
+def google_wallet_public_link(code: str, config: Settings = settings) -> str | None:
+    """
+    Enlace estable para el correo del boleto. Apunta a la API, que genera el
+    enlace firmado en el momento, porque el de Google vence a los pocos minutos.
+    """
+
+    if not google_wallet_is_configured(config):
+        return None
+
+    base_url = (config.public_app_url or config.frontend_origin).rstrip("/")
+    return f"{base_url}/api/v1/tickets/wallet/google/{quote(code, safe='')}"
 
 
 def build_google_wallet_link(

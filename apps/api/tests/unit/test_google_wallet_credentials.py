@@ -6,6 +6,7 @@ import pytest
 from app.modules.tickets.wallet.service import (
     WalletConfigurationError,
     _google_credentials,
+    google_wallet_public_link,
 )
 
 
@@ -67,3 +68,34 @@ def test_rechaza_un_json_incompleto(tmp_path, content):
 
     with pytest.raises(WalletConfigurationError):
         _google_credentials(make_config(key_path))
+
+
+def make_link_config(**values):
+    defaults = {
+        "google_wallet_issuer_id": "3388000000000000000",
+        "google_wallet_private_key_path": "credenciales/google-wallet.json",
+        "public_app_url": None,
+        "frontend_origin": "http://localhost:5173",
+    }
+    defaults.update(values)
+    return SimpleNamespace(**defaults)
+
+
+def test_enlace_publico_usa_la_direccion_configurada():
+    config = make_link_config(public_app_url="https://transporte.example.com/")
+
+    assert google_wallet_public_link("abc-123_x", config) == (
+        "https://transporte.example.com/api/v1/tickets/wallet/google/abc-123_x"
+    )
+
+
+def test_enlace_publico_usa_el_frontend_si_no_hay_direccion_publica():
+    assert google_wallet_public_link("abc", make_link_config()) == (
+        "http://localhost:5173/api/v1/tickets/wallet/google/abc"
+    )
+
+
+def test_sin_google_wallet_no_hay_enlace_publico():
+    config = make_link_config(google_wallet_issuer_id=None)
+
+    assert google_wallet_public_link("abc", config) is None
