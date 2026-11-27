@@ -29,6 +29,7 @@ from app.modules.passengers.models import Passenger
 from app.modules.reservations.models import Reservation, ReservationSeat
 from app.modules.routes.models import City
 from app.modules.tickets.generator import render_qr_png
+from app.modules.tickets.wallet.service import google_wallet_public_link
 from app.modules.tickets.models import Ticket
 from app.modules.trips.models import Trip
 from app.modules.trips.service import ECUADOR_TIMEZONE, as_local
@@ -174,6 +175,7 @@ def _build_tickets_email_content(db: Session, reservation_id: int) -> EmailConte
                 "price": str(t.price),
                 "qr_cid": qr_cid,
                 "qr_png": qr_png,
+                "google_wallet_url": google_wallet_public_link(t.code),
             }
         )
 
