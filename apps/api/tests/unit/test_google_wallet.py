@@ -53,7 +53,7 @@ class GoogleWalletTests(unittest.TestCase):
             issuer_id="123456",
         )
 
-        self.assertEqual(obj["id"], "123456.ticket_15")
+        self.assertEqual(obj["id"], "123456.ticket_15_44f494537a4977dc")
         self.assertEqual(
             obj["classId"],
             "123456.interprovincial_ticket",
@@ -88,12 +88,24 @@ class GoogleWalletTests(unittest.TestCase):
         self.assertEqual(claims["iss"], "prueba@example.com")
         self.assertEqual(
             claims["payload"]["genericObjects"][0]["id"],
-            "123456.ticket_15",
+            "123456.ticket_15_44f494537a4977dc",
         )
         self.assertEqual(
             claims["payload"]["genericClasses"],
             [{"id": "123456.interprovincial_ticket"}],
         )
+
+    def test_identificador_cambia_con_el_codigo_del_boleto(self):
+        from dataclasses import replace
+
+        original = build_google_wallet_object(make_wallet_data(), issuer_id="123456")
+        otro_codigo = build_google_wallet_object(
+            replace(make_wallet_data(), qr_value="otro-codigo"),
+            issuer_id="123456",
+        )
+
+        self.assertNotEqual(original["id"], otro_codigo["id"])
+        self.assertTrue(original["id"].startswith("123456.ticket_15_"))
 
     def test_construye_clase_del_pase(self):
         self.assertEqual(

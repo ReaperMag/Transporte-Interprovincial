@@ -1,4 +1,5 @@
 
+import hashlib
 import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -45,8 +46,12 @@ def build_google_wallet_object(
 
     departure_text = departure.strftime("%d/%m/%Y %H:%M")
 
+    # El código del boleto entra al identificador para que dos bases de datos
+    # que comparten el mismo emisor no choquen al repetir el número de boleto.
+    code_hash = hashlib.sha256(ticket.qr_value.encode("utf-8")).hexdigest()[:16]
+
     return {
-        "id": f"{issuer_id}.ticket_{ticket.ticket_id}",
+        "id": f"{issuer_id}.ticket_{ticket.ticket_id}_{code_hash}",
         "classId": f"{issuer_id}.{class_suffix}",
         "state": "ACTIVE",
         "cardTitle": localized(ticket.cooperative_name),
