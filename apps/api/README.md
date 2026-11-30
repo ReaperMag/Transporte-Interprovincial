@@ -350,6 +350,7 @@ cambio de boleto también valida el origen de la solicitud.
 | `GET` | `/reservations/{id}` | Pasajero y oficinista | Boletos vigentes de una reserva |
 | `GET` | `/{id}` | Pasajero y oficinista | Detalle de un boleto con su vigencia |
 | `GET` | `/{id}/qr` | Pasajero y oficinista | Imagen PNG del QR del boleto |
+| `GET` | `/{id}/image` | Pasajero y oficinista | Imagen PNG del boleto completo para guardarla en el celular |
 | `POST` | `/{id}/change` | Oficinista | Cambiar la categoría o el asiento de un boleto |
 
 Reglas principales:
@@ -369,6 +370,11 @@ Reglas principales:
   devolución. El asiento nuevo debe estar libre en el tramo del pasajero.
 - **Privacidad:** cada boleto lo ven quien lo compró, el pasajero a cuyo
   nombre está y el personal de oficina de la cooperativa del viaje.
+- **Descarga:** un boleto vigente se descarga como imagen con la ruta, la
+  salida, el pasajero, el asiento y el QR. Así se guarda en la galería y se
+  muestra al abordar sin internet, en cualquier celular. La imagen usa la
+  fuente DejaVu Sans incluida en `app/modules/tickets/fonts`, para que las
+  tildes y la ñ se vean igual en cualquier servidor.
 
 ## Reportes de viaje
 
