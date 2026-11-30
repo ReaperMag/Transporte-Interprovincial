@@ -130,28 +130,3 @@ export async function getPassengerTicketImage(ticketId: number): Promise<Blob> {
 
   return response.blob();
 }
-
-// Obtener el archivo .pkpass firmado para Apple Wallet.
-export async function getPassengerAppleWalletPass(ticketId: number): Promise<Blob> {
-  const response = await fetch(`/api/v1/tickets/${ticketId}/wallet/apple`, {
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw await readTicketError(response, 'No se pudo preparar Apple Wallet.');
-  }
-
-  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-
-  if (contentType !== 'application/vnd.apple.pkpass') {
-    throw new TicketRequestError('El servidor no devolvió un pase de Apple Wallet válido.', 502);
-  }
-
-  const pass = await response.blob();
-
-  if (pass.size === 0) {
-    throw new TicketRequestError('El pase de Apple Wallet está vacío.', 502);
-  }
-
-  return pass;
-}
