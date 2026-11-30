@@ -15,11 +15,13 @@ from app.modules.reservations.router import require_passenger
 from app.modules.staff.models import Staff
 from app.modules.tickets import service
 from app.modules.tickets.generator import render_qr_png
+from app.modules.tickets.image import render_ticket_png
 from app.modules.tickets.models import Ticket
 from app.modules.tickets.schemas import (
     TicketChange,
     TicketChangeResult,
     TicketRead,
+    TicketValidity,
 )
 from app.modules.trips.models import Trip
 
@@ -258,6 +260,51 @@ def get_ticket_qr(
         media_type="image/png",
         headers={
             "Cache-Control": "private, no-store",
+        },
+    )
+
+
+# ============================================================
+# DESCARGAR EL BOLETO COMO IMAGEN
+# ============================================================
+
+@router.get(
+    "/{ticket_id}/image",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                "image/png": {}
+            }
+        }
+    },
+)
+def download_ticket_image(
+    ticket_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    account: Annotated[Account, Depends(get_current_account)],
+):
+    """Imagen PNG del boleto completo para guardarla en el celular."""
+
+    ticket = get_accessible_ticket(
+        db,
+        account,
+        ticket_id,
+    )
+    ticket_read = service.build_ticket_read(db, ticket)
+
+    if ticket_read.validity != TicketValidity.VALID:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solo puedes descargar boletos vigentes.",
+        )
+
+    return Response(
+        content=render_ticket_png(ticket_read),
+        media_type="image/png",
+        headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f'attachment; filename="boleto-{ticket.id}.png"',
         },
     )
 
