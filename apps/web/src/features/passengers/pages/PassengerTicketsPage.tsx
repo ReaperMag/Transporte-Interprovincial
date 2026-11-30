@@ -6,6 +6,7 @@ import {
   getPassengerTicketQrUrl,
   getPassengerGoogleWalletUrl,
   getPassengerAppleWalletPass,
+  getPassengerTicketImage,
   type TicketRead,
   type TicketValidity,
 } from '../services/ticket.service';
@@ -92,7 +93,7 @@ export function PassengerTicketsPage() {
   // Controlar la generación de pases de Google Wallet y Apple Wallet.
   const [walletAction, setWalletAction] = useState<{
     ticketId: number;
-    provider: 'google' | 'apple';
+    provider: 'google' | 'apple' | 'download';
   } | null>(null);
 
   // Mostrar errores de Wallet únicamente en el boleto correspondiente.
@@ -180,6 +181,40 @@ export function PassengerTicketsPage() {
           err instanceof Error
             ? err.message
             : 'No se pudo abrir Google Wallet. Inténtalo nuevamente.',
+      });
+    } finally {
+      setWalletAction(null);
+    }
+  }
+
+  // Descargar el boleto como imagen para guardarlo en la galería del celular.
+  async function handleDownloadTicket(ticketId: number) {
+    if (walletAction !== null) return;
+
+    setWalletError(null);
+    setWalletAction({ ticketId, provider: 'download' });
+
+    try {
+      const image = await getPassengerTicketImage(ticketId);
+      const objectUrl = URL.createObjectURL(image);
+
+      try {
+        const link = document.createElement('a');
+
+        link.href = objectUrl;
+        link.download = `boleto-${ticketId}.png`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } finally {
+        // Dar tiempo al navegador para iniciar la descarga.
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      }
+    } catch (err) {
+      setWalletError({
+        ticketId,
+        message: err instanceof Error ? err.message : 'No se pudo descargar el boleto.',
       });
     } finally {
       setWalletAction(null);
@@ -317,6 +352,9 @@ export function PassengerTicketsPage() {
               const isAppleLoading =
                 walletAction?.ticketId === ticket.id && walletAction.provider === 'apple';
 
+              const isDownloadLoading =
+                walletAction?.ticketId === ticket.id && walletAction.provider === 'download';
+
               const currentWalletError =
                 walletError?.ticketId === ticket.id ? walletError.message : null;
 
@@ -445,7 +483,7 @@ export function PassengerTicketsPage() {
                           {isQrVisible ? 'Ocultar código QR' : 'Ver código QR'}
                         </button>
 
-                        {/* Botones para guardar el boleto en Wallet */}
+                        {/* Botones para guardar el boleto en el celular */}
                         <div
                           style={{
                             display: 'flex',
@@ -455,6 +493,16 @@ export function PassengerTicketsPage() {
                             marginTop: '1rem',
                           }}
                         >
+                          <button
+                            type="button"
+                            className="passenger-trip-search__button"
+                            disabled={walletAction !== null}
+                            onClick={() => void handleDownloadTicket(ticket.id)}
+                            aria-busy={isDownloadLoading}
+                          >
+                            {isDownloadLoading ? 'Descargando boleto...' : 'Descargar boleto'}
+                          </button>
+
                           <button
                             type="button"
                             className="passenger-trip-search__button"

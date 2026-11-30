@@ -16,3 +16,4 @@ tzdata==2026.5
 python-multipart==0.0.32
 segno==1.6.6
 fpdf2==2.9.0
+Pillow==12.3.0

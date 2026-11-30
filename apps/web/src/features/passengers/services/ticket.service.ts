@@ -118,6 +118,19 @@ export async function getPassengerGoogleWalletUrl(ticketId: number): Promise<str
 
   return body.url;
 }
+// Obtener la imagen PNG del boleto completo para guardarla en el celular.
+export async function getPassengerTicketImage(ticketId: number): Promise<Blob> {
+  const response = await fetch(`/api/v1/tickets/${ticketId}/image`, {
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw await readTicketError(response, 'No se pudo descargar el boleto.');
+  }
+
+  return response.blob();
+}
+
 // Obtener el archivo .pkpass firmado para Apple Wallet.
 export async function getPassengerAppleWalletPass(ticketId: number): Promise<Blob> {
   const response = await fetch(`/api/v1/tickets/${ticketId}/wallet/apple`, {
