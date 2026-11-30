@@ -285,3 +285,71 @@ def test_apple_wallet_devuelve_archivo(
     assert response.headers["x-content-type-options"] == (
         "nosniff"
     )
+
+
+# ============================================================
+# PRUEBA 10: ENLACE DE GOOGLE WALLET DESDE EL CORREO
+# ============================================================
+
+def test_enlace_del_correo_redirige_a_google_wallet(
+    wallet_ticket,
+    monkeypatch,
+):
+    client, _, _, ticket = wallet_ticket
+    client.cookies.clear()
+
+    monkeypatch.setattr(
+        wallet_service,
+        "build_google_wallet_link",
+        lambda ticket_read: f"https://pay.google.com/gp/v/save/{ticket_read.id}",
+    )
+
+    response = client.get(
+        f"/api/v1/tickets/wallet/google/{ticket['code']}",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303, response.text
+    assert response.headers["location"] == (
+        f"https://pay.google.com/gp/v/save/{ticket['id']}"
+    )
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_enlace_del_correo_avisa_si_el_boleto_no_existe(wallet_ticket):
+    client, _, _, _ = wallet_ticket
+
+    response = client.get("/api/v1/tickets/wallet/google/codigo-inexistente")
+
+    assert response.status_code == 404
+    assert "El boleto no existe." in response.text
+
+
+def test_enlace_del_correo_avisa_si_el_boleto_no_esta_vigente(wallet_ticket):
+    client, engine, _, ticket = wallet_ticket
+
+    with Session(engine) as db:
+        db.get(Ticket, ticket["id"]).status = TicketStatus.USED
+        db.commit()
+
+    response = client.get(f"/api/v1/tickets/wallet/google/{ticket['code']}")
+
+    assert response.status_code == 409
+    assert "No se pudo abrir Google Wallet" in response.text
+
+
+def test_enlace_del_correo_avisa_si_falta_configuracion(
+    wallet_ticket,
+    monkeypatch,
+):
+    client, _, _, ticket = wallet_ticket
+
+    def unavailable(_ticket):
+        raise WalletConfigurationError("Sin credenciales.")
+
+    monkeypatch.setattr(wallet_service, "build_google_wallet_link", unavailable)
+
+    response = client.get(f"/api/v1/tickets/wallet/google/{ticket['code']}")
+
+    assert response.status_code == 503
+    assert "no está disponible" in response.text

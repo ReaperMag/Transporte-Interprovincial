@@ -171,7 +171,7 @@ Buscar viaje → Seleccionar asientos → Crear reserva → Registrar comprobant
 
 **Pruebas pendientes:** validar el flujo completo de compra con viajes reales, aprobación de comprobantes y emisión de boletos.
 
-**Google Wallet y Apple Wallet:** el pasajero puede agregar sus boletos a Google Wallet o Apple Wallet desde «Mis boletos». La integración es opcional y requiere configurar las credenciales indicadas en `apps/api/.env.example`.
+**Google Wallet y Apple Wallet:** el pasajero puede agregar sus boletos a Google Wallet o Apple Wallet desde «Mis boletos», y a Google Wallet también desde el botón del correo de la compra. La integración es opcional y requiere configurar las credenciales indicadas en `apps/api/.env.example`; la guía de Google Wallet está en la sección Boletos de `apps/api/README.md`. Apple Wallet requiere una membresía pagada de Apple Developer.
 
 ## ✨ Funcionalidades principales
 

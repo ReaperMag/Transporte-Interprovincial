@@ -116,10 +116,13 @@ def tickets_confirmation_email(
         code = t.get("ticket_code", "")
         qr_cid = t.get("qr_cid", "")
         price = t.get("price", "0.00")
+        google_wallet_url = t.get("google_wallet_url")
 
         text_parts.append(
             f"- Asiento #{seat_num} | Pasajero: {p_name} ({p_id}) | Tarifa: {cat} | Precio: ${price} | Código: {code}"
         )
+        if google_wallet_url:
+            text_parts.append(f"  Guardar en Google Wallet: {google_wallet_url}")
 
         qr_tag = (
             f'<div style="text-align:center;margin-top:12px;">'
@@ -127,6 +130,14 @@ def tickets_confirmation_email(
             f'<p style="margin:4px 0 0;font-size:11px;color:#666;font-family:monospace;">{escape(code)}</p>'
             f'</div>'
             if qr_cid
+            else ""
+        )
+
+        wallet_tag = (
+            f'<div style="text-align:center;margin-top:12px;">'
+            f'<a href="{escape(google_wallet_url)}" style="display:inline-block;background:#1f1f1f;color:#ffffff;text-decoration:none;font-size:13px;font-weight:bold;padding:10px 18px;border-radius:20px;">Agregar a Google Wallet</a>'
+            f'</div>'
+            if google_wallet_url
             else ""
         )
 
@@ -140,6 +151,7 @@ def tickets_confirmation_email(
             <p style="margin:0 0 6px;font-size:13px;color:#555;"><strong>Identificación:</strong> {escape(str(p_id))}</p>
             <p style="margin:0 0 8px;font-size:12px;color:#777;"><strong>Categoría:</strong> {escape(str(cat))}</p>
             {qr_tag}
+            {wallet_tag}
         </div>
         """
         ticket_cards_html.append(card_html)

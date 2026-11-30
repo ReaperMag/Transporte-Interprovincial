@@ -351,6 +351,8 @@ cambio de boleto también valida el origen de la solicitud.
 | `GET` | `/{id}` | Pasajero y oficinista | Detalle de un boleto con su vigencia |
 | `GET` | `/{id}/qr` | Pasajero y oficinista | Imagen PNG del QR del boleto |
 | `POST` | `/{id}/change` | Oficinista | Cambiar la categoría o el asiento de un boleto |
+| `GET` | `/{id}/wallet/google` | Pasajero | Enlace para guardar el boleto en Google Wallet |
+| `GET` | `/wallet/google/{código}` | Enlace del correo, sin sesión | Redirige a Google Wallet con el boleto |
 
 Reglas principales:
 
@@ -369,6 +371,37 @@ Reglas principales:
   devolución. El asiento nuevo debe estar libre en el tramo del pasajero.
 - **Privacidad:** cada boleto lo ven quien lo compró, el pasajero a cuyo
   nombre está y el personal de oficina de la cooperativa del viaje.
+
+### Google Wallet
+
+El pasajero guarda un boleto vigente en Google Wallet desde «Mis boletos» o
+desde el botón del correo de la compra. El botón del correo apunta a
+`/api/v1/tickets/wallet/google/{código}`, que genera en ese momento el enlace
+firmado de Google y redirige, porque ese enlace vence a los 10 minutos. El
+código es el mismo del QR, así que solo lo tiene quien recibió el boleto. La
+clase del pase viaja dentro del enlace, por lo que no hay que crearla a mano.
+
+Configuración, una sola vez:
+
+1. En Google Cloud, crear un proyecto, habilitar **Google Wallet API** y crear
+   una cuenta de servicio sin roles. En **Claves**, crear una clave JSON y
+   guardarla fuera del repositorio.
+2. En la [Google Pay & Wallet Console](https://pay.google.com/business/console),
+   entrar a **API de Google Wallet** con **Build your first pass** y aceptar
+   los términos. Ahí aparece el **ID de la entidad emisora**.
+3. En **Usuarios** de esa consola, invitar el correo de la cuenta de servicio
+   con el rol **Desarrollador**.
+4. En `apps/api/.env`, llenar `GOOGLE_WALLET_ISSUER_ID` con el ID de la entidad
+   emisora y `GOOGLE_WALLET_PRIVATE_KEY_PATH` con la ruta del JSON. El correo de
+   la cuenta de servicio se toma del mismo archivo.
+
+Mientras la cuenta del emisor esté en modo demo, solo pueden guardar el pase
+las cuentas de Google con rol en la consola o agregadas como cuentas de prueba,
+y Google le pone «[TEST ONLY]» al título. Para que lo guarde cualquier persona
+hay que pedir el acceso de publicación en la consola.
+
+Para probar el botón del correo desde el celular, `PUBLIC_APP_URL` debe ser una
+dirección que el celular alcance, por ejemplo la que muestra `pnpm dev:movil`.
 
 ## Reportes de viaje
 
