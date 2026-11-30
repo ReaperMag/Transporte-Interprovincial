@@ -5,7 +5,6 @@ import {
   getPassengerReservationTickets,
   getPassengerTicketQrUrl,
   getPassengerGoogleWalletUrl,
-  getPassengerAppleWalletPass,
   getPassengerTicketImage,
   type TicketRead,
   type TicketValidity,
@@ -90,10 +89,10 @@ export function PassengerTicketsPage() {
   const [visibleQrId, setVisibleQrId] = useState<number | null>(null);
   const [qrErrorId, setQrErrorId] = useState<number | null>(null);
 
-  // Controlar la generación de pases de Google Wallet y Apple Wallet.
+  // Controlar la generación del pase de Google Wallet y la descarga del boleto.
   const [walletAction, setWalletAction] = useState<{
     ticketId: number;
-    provider: 'google' | 'apple' | 'download';
+    provider: 'google' | 'download';
   } | null>(null);
 
   // Mostrar errores de Wallet únicamente en el boleto correspondiente.
@@ -221,41 +220,6 @@ export function PassengerTicketsPage() {
     }
   }
 
-  // Obtener y descargar el archivo firmado de Apple Wallet.
-  async function handleAppleWallet(ticketId: number) {
-    if (walletAction !== null) return;
-
-    setWalletError(null);
-    setWalletAction({ ticketId, provider: 'apple' });
-
-    try {
-      const pass = await getPassengerAppleWalletPass(ticketId);
-      const objectUrl = URL.createObjectURL(pass);
-
-      try {
-        const link = document.createElement('a');
-
-        link.href = objectUrl;
-        link.download = `boleto-${ticketId}.pkpass`;
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      } finally {
-        // Dar tiempo al navegador para iniciar la descarga.
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-      }
-    } catch (err) {
-      setWalletError({
-        ticketId,
-        message:
-          err instanceof Error ? err.message : 'No se pudo descargar el pase de Apple Wallet.',
-      });
-    } finally {
-      setWalletAction(null);
-    }
-  }
-
   return (
     <section className="passenger-trip-search">
       <header className="passenger-trip-search__header">
@@ -348,9 +312,6 @@ export function PassengerTicketsPage() {
               // Identificar qué proveedor está procesando este boleto.
               const isGoogleLoading =
                 walletAction?.ticketId === ticket.id && walletAction.provider === 'google';
-
-              const isAppleLoading =
-                walletAction?.ticketId === ticket.id && walletAction.provider === 'apple';
 
               const isDownloadLoading =
                 walletAction?.ticketId === ticket.id && walletAction.provider === 'download';
@@ -513,18 +474,6 @@ export function PassengerTicketsPage() {
                             {isGoogleLoading
                               ? 'Preparando Google Wallet...'
                               : 'Agregar a Google Wallet'}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="passenger-trip-search__button"
-                            disabled={walletAction !== null}
-                            onClick={() => void handleAppleWallet(ticket.id)}
-                            aria-busy={isAppleLoading}
-                          >
-                            {isAppleLoading
-                              ? 'Preparando Apple Wallet...'
-                              : 'Agregar a Apple Wallet'}
                           </button>
                         </div>
 
