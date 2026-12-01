@@ -128,7 +128,7 @@ Este rol comprende al personal asignado al bus, como el conductor o controlador,
 
 El pasajero podrá consultar las opciones de viaje y gestionar sus compras desde la aplicación.
 
-- 🔎 Buscar viajes por ciudad de origen, destino y fecha.
+- 🔎 Buscar viajes por ciudad de origen, destino y fecha, incluso sin cuenta, desde la página principal.
 - 🏢 Consultar y filtrar opciones por cooperativa.
 - 💺 Filtrar por tipo de asiento, como normal o VIP, y por modalidad de recorrido.
 - 🚌 Revisar la información disponible del bus y del recorrido.
@@ -166,6 +166,23 @@ Buscar viaje → Seleccionar asientos → Crear reserva → Registrar comprobant
 | `/pasajero/reservas` | Historial y gestión de reservas |
 | `/pasajero/reservas/:reservationId/pago` | Registro y consulta de pagos |
 | `/pasajero/boletos` | Consulta de boletos y códigos QR |
+
+**Búsqueda sin cuenta desde la página principal:**
+
+Un visitante no registrado puede buscar viajes directamente en la página principal (`/`), debajo de la presentación del sistema, sin abrir otra pestaña ni iniciar sesión:
+
+1. Elige el origen y el destino (provincia, cantón y localidad) y el día del viaje en las pestañas de los próximos 7 días.
+2. Los resultados aparecen en la misma página, con horario, duración, disponibilidad y tarifas.
+3. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
+4. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
+
+| Ruta pública | Funcionalidad |
+|---|---|
+| `/` | Presentación y buscador de viajes (sección `#buscar`) |
+| `/viajes` | Ruta anterior de búsqueda; redirige a `/#buscar` |
+| `/viajes/:tripId/asientos` | Vista previa de asientos y tarifas sin iniciar sesión |
+
+La búsqueda pública usa `GET /api/v1/trips/public/cities` y `GET /api/v1/trips/public/search`, que no requieren autenticación.
 
 **Verificaciones realizadas:** TypeScript, ESLint, compilación de producción y pruebas manuales de navegación en Inicio, Buscar viajes, Mis reservas, Mis boletos y Mi perfil.
 
