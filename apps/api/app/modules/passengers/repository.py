@@ -2,7 +2,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.modules.passengers.models import Passenger
+from app.modules.passengers.models import Passenger, PendingPassengerSignup
 
 
 def get_passenger_by_id_number(
@@ -65,3 +65,41 @@ def get_passenger_by_account_id(
     )
 
     return db.scalar(statement)
+
+
+def create_pending_signup(
+    db: Session,
+    *,
+    account_id: int,
+    id_number: str,
+    first_name: str,
+    last_name: str,
+) -> PendingPassengerSignup:
+    """
+    Guarda los datos de pasajero de una cuenta sin verificar.
+
+    No asigna la cédula ni confirma la transacción.
+    """
+    pending = PendingPassengerSignup(
+        account_id=account_id,
+        id_number=id_number.strip().upper(),
+        first_name=first_name.strip(),
+        last_name=last_name.strip(),
+    )
+
+    db.add(pending)
+    db.flush()
+
+    return pending
+
+
+def get_pending_signup(
+    db: Session,
+    account_id: int,
+) -> PendingPassengerSignup | None:
+    """Datos de pasajero pendientes de una cuenta sin verificar."""
+    return db.scalar(
+        select(PendingPassengerSignup).where(
+            PendingPassengerSignup.account_id == account_id
+        )
+    )

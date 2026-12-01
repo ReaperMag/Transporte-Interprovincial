@@ -38,3 +38,23 @@ class Passenger(BaseModel):
     account_id: Mapped[int | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="SET NULL"), unique=True
     )
+
+
+class PendingPassengerSignup(BaseModel):
+    """
+    Datos de pasajero de una cuenta que se registró y aún no verifica su correo.
+
+    La cédula no se asigna al registrarse: se guarda aquí y se concreta al
+    verificar el correo o restablecer la contraseña. Mientras tanto no bloquea
+    a nadie, por eso id_number no es único y varias cuentas pendientes pueden
+    declarar la misma cédula; se vincula la primera que verifique.
+    """
+
+    __tablename__ = "pending_passenger_signups"
+
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), unique=True
+    )
+    id_number: Mapped[str] = mapped_column(String(13), index=True)
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))

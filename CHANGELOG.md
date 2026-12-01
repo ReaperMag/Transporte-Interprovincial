@@ -7,6 +7,10 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Fixed
+
+- Un registro con una cédula nueva ya no la ocupa antes de verificar el correo. La cédula se asigna solo al verificar el correo o restablecer la contraseña; si varias cuentas sin verificar usan la misma cédula, se vincula la primera que verifique y las demás reciben un mensaje genérico. Las cuentas existentes conservan su vínculo (#92).
+
 ## [1.1.0-beta.1] - 2026-11-04
 
 Versión beta de preparación para el despliegue.

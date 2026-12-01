@@ -7,10 +7,19 @@ from sqlalchemy.orm import Session
 
 from app.core.security import verify_password
 from app.modules.accounts.models import Account
-from app.modules.passengers.models import Passenger
+from app.modules.passengers.models import Passenger, PendingPassengerSignup
+from test_reservations import ORIGIN
 
 
-def test_successful_signup(test_environment, signup_data):
+def verify_email(client, fake_smtp, email):
+    return client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": fake_smtp.last_code(email)},
+        headers=ORIGIN,
+    )
+
+
+def test_successful_signup(test_environment, signup_data, fake_smtp):
     client, engine = test_environment
 
     response = client.post(
@@ -27,19 +36,34 @@ def test_successful_signup(test_environment, signup_data):
     assert "password" not in result
     assert "password_hash" not in result
 
+    # Antes de verificar, la cédula solo queda pendiente.
     with Session(engine) as db:
         account = db.get(Account, result["accountId"])
 
+        assert account is not None
+        assert db.scalar(select(func.count()).select_from(Passenger)) == 0
+        pending = db.scalar(
+            select(PendingPassengerSignup).where(
+                PendingPassengerSignup.account_id == account.id
+            )
+        )
+        assert pending.id_number == "1712345675"
+
+    assert verify_email(client, fake_smtp, "ana@example.com").status_code == 200
+
+    with Session(engine) as db:
         passenger = db.scalar(
             select(Passenger).where(
-                Passenger.account_id == account.id
+                Passenger.account_id == result["accountId"]
             )
         )
 
-        assert account is not None
         assert passenger is not None
         assert passenger.first_name == "Ana"
         assert passenger.id_number == "1712345675"
+        assert db.scalar(
+            select(func.count()).select_from(PendingPassengerSignup)
+        ) == 0
 
 
 def test_password_is_hashed(test_environment, signup_data):
@@ -82,13 +106,15 @@ def test_duplicate_email(test_environment, signup_data):
     assert second.status_code == 409
 
 
-def test_duplicate_identification(test_environment, signup_data):
+def test_duplicate_identification(test_environment, signup_data, fake_smtp):
     client, _ = test_environment
 
     first = client.post(
         "/api/v1/auth/signup",
         json=signup_data,
     )
+    # Solo una cuenta verificada ocupa la cédula.
+    assert verify_email(client, fake_smtp, "ana@example.com").status_code == 200
 
     other_data = {
         **signup_data,
@@ -139,9 +165,9 @@ def test_invalid_email(test_environment, signup_data):
 def test_rollback_on_error(test_environment, signup_data):
     client, engine = test_environment
 
-    # Simular un error durante la creación del pasajero.
+    # Simular un error al guardar los datos de pasajero pendientes.
     with patch(
-        "app.modules.auth.service.create_passenger",
+        "app.modules.auth.service.create_pending_signup",
         side_effect=RuntimeError("Error simulado"),
     ):
         with pytest.raises(RuntimeError, match="Error simulado"):
@@ -167,3 +193,6 @@ def test_rollback_on_error(test_environment, signup_data):
             .where(Account.email == signup_data["email"])
         ) == 0
         assert passengers == 0
+        assert db.scalar(
+            select(func.count()).select_from(PendingPassengerSignup)
+        ) == 0
