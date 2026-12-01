@@ -86,7 +86,7 @@ export function PublicTripSeatsPage() {
     <div className="public-dashboard">
       <section className="passenger-trip-search public-seat-preview">
         <header className="passenger-trip-search__header">
-          <Link to="/viajes">← Volver a viajes disponibles</Link>
+          <Link to="/#buscar">← Volver a la búsqueda de viajes</Link>
           <h1>Asientos y tarifas</h1>
           <p>Consulta la disponibilidad del viaje #{tripId} antes de reservar.</p>
         </header>
