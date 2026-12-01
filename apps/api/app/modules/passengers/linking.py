@@ -71,6 +71,17 @@ def can_claim_passenger(
     return True
 
 
+def link_account_passenger(db: Session, account: Account) -> Passenger | None:
+    """
+    Concreta el pasajero de una cuenta cuando demuestra que controla su
+    correo (al verificarlo o al restablecer la contraseña).
+
+    Es el único punto donde se asigna una cédula a una cuenta después del
+    registro. No confirma la transacción.
+    """
+    return link_pending_passenger(db, account)
+
+
 def link_pending_passenger(db: Session, account: Account) -> Passenger | None:
     """
     Concreta la vinculación pendiente cuando la cuenta verifica su correo.

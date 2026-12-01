@@ -24,8 +24,9 @@ from app.modules.passengers.linking import (
     GENERIC_MISMATCH_MESSAGE,
     PassengerLinkError,
     can_claim_passenger,
-    link_pending_passenger,
+    link_account_passenger,
 )
+from app.modules.passengers.models import Passenger
 from app.modules.passengers.repository import (
     create_passenger,
     get_passenger_by_id_number,
@@ -65,22 +66,8 @@ def register_passenger(
                 "El correo electrónico ya está registrado."
             )
 
-        # 2. Comprobar si ya existe la identificación. Si viene de una venta
-        #    en oficina (sin cuenta) y los datos coinciden, se reclama ese
-        #    registro en lugar de crear otro.
-        existing_passenger = get_passenger_by_id_number(db, id_number)
-        if existing_passenger is not None:
-            if existing_passenger.account_id is not None:
-                raise SignupConflictError(
-                    "La identificación ya tiene un registro previo."
-                )
-            if not can_claim_passenger(
-                existing_passenger,
-                first_name=data.firstName,
-                last_name=data.lastName,
-                email=email,
-            ):
-                raise SignupConflictError(GENERIC_MISMATCH_MESSAGE)
+        # 2. Comprobar si ya existe la identificación.
+        existing_passenger = _claimable_passenger(db, data, id_number, email)
 
         # 3. Proteger la contraseña antes de almacenarla.
         password_hash = hash_password(data.password)
@@ -135,6 +122,37 @@ def register_passenger(
     except Exception:
         db.rollback()
         raise
+
+
+def _claimable_passenger(
+    db: Session,
+    data: SignupRequest,
+    id_number: str,
+    email: str,
+) -> Passenger | None:
+    """
+    Revisa la identificación de quien se registra.
+
+    Si viene de una venta en oficina (sin cuenta) y los datos coinciden,
+    devuelve ese registro para reclamarlo en lugar de crear otro. Si no
+    existe, devuelve None. En cualquier otro caso rechaza el registro.
+    """
+    existing_passenger = get_passenger_by_id_number(db, id_number)
+    if existing_passenger is None:
+        return None
+
+    if existing_passenger.account_id is not None:
+        raise SignupConflictError(
+            "La identificación ya tiene un registro previo."
+        )
+    if not can_claim_passenger(
+        existing_passenger,
+        first_name=data.firstName,
+        last_name=data.lastName,
+        email=email,
+    ):
+        raise SignupConflictError(GENERIC_MISMATCH_MESSAGE)
+    return existing_passenger
 
 
 def authenticate_passenger(
@@ -242,7 +260,7 @@ def _complete_verification(db: Session, account: Account) -> None:
     """
     account.is_email_verified = True
     try:
-        link_pending_passenger(db, account)
+        link_account_passenger(db, account)
     except PassengerLinkError:
         db.rollback()
         raise
