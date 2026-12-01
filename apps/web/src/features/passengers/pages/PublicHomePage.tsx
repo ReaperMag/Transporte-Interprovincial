@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { TripSearchPanel } from '../components/TripSearchPanel';
 
 const heroImages = Array.from(
   { length: 5 },
@@ -74,6 +75,16 @@ export function PublicHomePage() {
               Crear una cuenta
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section
+        id="buscar"
+        className="public-home__search public-dashboard"
+        aria-label="Buscar viajes"
+      >
+        <div className="passenger-dashboard">
+          <TripSearchPanel isPublic />
         </div>
       </section>
 

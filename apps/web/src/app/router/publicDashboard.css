@@ -283,6 +283,16 @@ body:has(.public-site) {
   padding: 40px 24px 48px;
 }
 
+/* Buscador de viajes integrado en la página principal */
+.public-home__search {
+  scroll-margin-top: 16px;
+  padding-bottom: 0;
+}
+
+.public-home__search .passenger-dashboard {
+  padding-bottom: 0;
+}
+
 @media (max-width: 1000px) {
   .public-site__nav {
     flex-wrap: wrap;
