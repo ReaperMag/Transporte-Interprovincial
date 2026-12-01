@@ -4,10 +4,18 @@ verifica su correo o restablece su contraseña. Un registro sin verificar no
 debe impedir que el dueño real de la cédula se registre.
 """
 
+from unittest.mock import patch
+
+import pytest
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.repository import get_account_by_email
-from app.modules.passengers.linking import GENERIC_MISMATCH_MESSAGE
+from app.modules.passengers.linking import (
+    GENERIC_MISMATCH_MESSAGE,
+    PassengerLinkError,
+    link_account_passenger,
+)
+from app.modules.passengers.models import Passenger
 from test_passenger_linking import (
     CEDULA,
     CLIENT_EMAIL,
@@ -100,3 +108,50 @@ def test_office_sale_with_other_names_while_pending_is_not_claimed(payments, fak
     [stored] = passengers_with_id(engine)
     assert stored.account_id is None
     assert stored.first_name == "Juan"
+
+
+def test_simultaneous_verification_of_a_new_identification(test_environment, fake_smtp):
+    client, engine = test_environment
+    assert signup(client, email=UNVERIFIED_EMAIL).status_code == 201
+    assert signup(client, email=OWNER_EMAIL).status_code == 201
+    assert verify(client, fake_smtp, OWNER_EMAIL).status_code == 200
+
+    # La otra verificación leyó la cédula antes de que la primera se
+    # confirmara: cree que está libre e intenta crear el pasajero.
+    with patch(
+        "app.modules.passengers.linking.get_passenger_by_id_number",
+        return_value=None,
+    ):
+        late = verify(client, fake_smtp, UNVERIFIED_EMAIL)
+
+    assert late.status_code == 409
+    assert late.json()["detail"] == GENERIC_MISMATCH_MESSAGE
+    [stored] = passengers_with_id(engine)
+    with Session(engine) as db:
+        assert stored.account_id == get_account_by_email(db, OWNER_EMAIL).id
+        assert get_account_by_email(db, UNVERIFIED_EMAIL).is_email_verified is False
+
+
+def test_simultaneous_verification_of_an_office_identification(payments, fake_smtp):
+    client, engine, data = payments
+    sell_in_office(client, data, [(3, passenger(CEDULA, "Juan", "Paz"))])
+    second_email = "juan.otro@example.com"
+    assert signup(client).status_code == 201
+    assert signup(client, email=second_email).status_code == 201
+
+    with Session(engine) as db:
+        second = get_account_by_email(db, second_email)
+        # La segunda verificación lee el pasajero todavía sin cuenta...
+        stale = db.get(Passenger, second.pending_passenger_id)
+        assert stale.account_id is None
+
+        # ...mientras la primera cuenta verifica y se vincula.
+        assert verify(client, fake_smtp).status_code == 200
+
+        with pytest.raises(PassengerLinkError):
+            link_account_passenger(db, second)
+        db.rollback()
+
+    [stored] = passengers_with_id(engine)
+    with Session(engine) as db:
+        assert stored.account_id == get_account_by_email(db, CLIENT_EMAIL).id

@@ -12,7 +12,8 @@ ese registro para ver sus viajes anteriores, con la misma regla.
 
 import unicodedata
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.models import Account
@@ -118,14 +119,19 @@ def link_pending_signup(db: Session, account: Account) -> Passenger | None:
         db.delete(pending)
         return _attach_passenger(db, account, existing)
 
-    passenger = create_passenger(
-        db,
-        id_number=pending.id_number,
-        first_name=pending.first_name,
-        last_name=pending.last_name,
-        email=account.email,
-        account_id=account.id,
-    )
+    try:
+        passenger = create_passenger(
+            db,
+            id_number=pending.id_number,
+            first_name=pending.first_name,
+            last_name=pending.last_name,
+            email=account.email,
+            account_id=account.id,
+        )
+    except IntegrityError as error:
+        # Otra cuenta con la misma cédula verificó al mismo tiempo y se
+        # registró primero: la base rechaza el duplicado por la cédula única.
+        raise PassengerLinkError() from error
     db.delete(pending)
     db.flush()
     return passenger
@@ -162,7 +168,20 @@ def _attach_passenger(db: Session, account: Account, passenger: Passenger) -> Pa
     """
     Vincula un pasajero existente (sin cuenta) y avisa los viajes que tenía.
     Conserva sus datos y solo completa el correo si estaba vacío.
+
+    La asignación es condicional (solo si el pasajero sigue sin cuenta) para
+    que dos verificaciones simultáneas no se quiten el vínculo entre sí: si
+    otra cuenta se vinculó después de nuestra lectura, se rechaza.
     """
+    claimed = db.execute(
+        update(Passenger)
+        .where(Passenger.id == passenger.id, Passenger.account_id.is_(None))
+        .values(account_id=account.id)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        raise PassengerLinkError()
+
     passenger.account_id = account.id
     if not passenger.email:
         passenger.email = account.email
