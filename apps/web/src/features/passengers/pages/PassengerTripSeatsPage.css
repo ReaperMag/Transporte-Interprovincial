@@ -43,6 +43,17 @@
   text-decoration: none;
 }
 
+.passenger-trip-seats__account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.passenger-trip-seats__signup {
+  border: 1px solid #0e5a6b;
+  color: #0e5a6b;
+}
+
 .public-seat-preview .passenger-trip-seats__swatch {
   border-color: #bfdbfe;
   background: #dbeafe;

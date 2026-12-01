@@ -54,26 +54,10 @@ body:has(.public-site) {
   letter-spacing: 0;
 }
 
-.public-site__links,
 .public-site__account {
   display: flex;
   align-items: center;
-  gap: 24px;
-}
-
-.public-site__account {
   gap: 12px;
-}
-
-.public-site__links {
-  gap: 36px;
-}
-
-.public-site__links a {
-  padding: 12px 0;
-  white-space: nowrap;
-  text-underline-offset: 6px;
-  text-decoration-thickness: 2px;
 }
 
 .public-site__account a {
@@ -92,11 +76,6 @@ body:has(.public-site) {
 
 .public-site__nav a:hover {
   color: #f0c992;
-}
-
-.public-site__links a:hover,
-.public-site__links a:focus-visible {
-  text-decoration: underline;
 }
 
 .public-site__account a:last-child:hover {
@@ -283,15 +262,20 @@ body:has(.public-site) {
   padding: 40px 24px 48px;
 }
 
+/* Buscador de viajes integrado en la página principal */
+.public-home__search {
+  scroll-margin-top: 16px;
+  padding-bottom: 0;
+}
+
+.public-home__search .passenger-dashboard {
+  padding-bottom: 0;
+}
+
 @media (max-width: 1000px) {
   .public-site__nav {
     flex-wrap: wrap;
     gap: 16px 24px;
-  }
-
-  .public-site__links {
-    order: 3;
-    width: 100%;
   }
 }
 
@@ -331,11 +315,6 @@ body:has(.public-site) {
     gap: 12px;
   }
 
-  .public-site__links {
-    order: 0;
-    gap: 12px;
-  }
-
   .public-site__account {
     display: grid;
     width: 100%;
@@ -350,5 +329,22 @@ body:has(.public-site) {
 
   .public-dashboard {
     padding: 28px 16px 32px;
+  }
+
+  /* En celular el buscador aparece antes y aprovecha más el ancho de la pantalla */
+  .public-home__hero {
+    min-height: 0;
+  }
+
+  .public-home__hero-content {
+    padding-bottom: 48px;
+  }
+
+  .public-home__search {
+    padding: 20px 12px 8px;
+  }
+
+  .public-home__search .passenger-dashboard__routes-section {
+    padding: 16px 14px;
   }
 }

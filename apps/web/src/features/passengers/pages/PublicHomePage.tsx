@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { TripSearchPanel } from '../components/TripSearchPanel';
 
 const heroImages = Array.from(
   { length: 5 },
@@ -17,12 +18,6 @@ export function PublicLayout() {
               TRANSPORTE <small>Interprovincial</small>
             </span>
           </Link>
-          <div className="public-site__links">
-            <NavLink to="/" end>
-              Inicio
-            </NavLink>
-            <NavLink to="/viajes">Viajes disponibles</NavLink>
-          </div>
           <div className="public-site__account">
             <Link to="/login">Iniciar sesión</Link>
             <Link to="/signup">Crear cuenta</Link>
@@ -38,6 +33,7 @@ export function PublicLayout() {
 
 export function PublicHomePage() {
   const [activeImage, setActiveImage] = useState(0);
+  const { hash, key } = useLocation();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -46,6 +42,13 @@ export function PublicHomePage() {
 
     return () => window.clearInterval(timer);
   }, []);
+
+  // Al llegar con /#buscar (enlaces antiguos a /viajes o «Volver»), baja hasta el buscador.
+  useEffect(() => {
+    if (hash === '#buscar') {
+      document.getElementById('buscar')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [hash, key]);
 
   return (
     <div className="public-home">
@@ -67,13 +70,23 @@ export function PublicHomePage() {
             próxima salida y reserva tu asiento al iniciar sesión.
           </p>
           <div className="public-home__hero-actions">
-            <Link className="public-home__primary" to="/viajes">
+            <Link className="public-home__primary" to="/#buscar">
               Explorar viajes <span aria-hidden="true">→</span>
             </Link>
             <Link className="public-home__secondary" to="/signup">
               Crear una cuenta
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section
+        id="buscar"
+        className="public-home__search public-dashboard"
+        aria-label="Buscar viajes"
+      >
+        <div className="passenger-dashboard">
+          <TripSearchPanel isPublic />
         </div>
       </section>
 
@@ -90,7 +103,7 @@ export function PublicHomePage() {
             </span>
             <h3>Encuentra tu ruta</h3>
             <p>Consulta viajes disponibles y filtra por origen, destino y fecha.</p>
-            <Link to="/viajes">
+            <Link to="/#buscar">
               Ver viajes <span aria-hidden="true">→</span>
             </Link>
           </article>

@@ -425,6 +425,17 @@
   background: #093c47;
 }
 
+/* «Reservar» del buscador público: lleva a iniciar sesión si no hay cuenta */
+.passenger-trip-card__button--reserve {
+  margin-top: 8px;
+  background: #f0c27d;
+  color: #173a42;
+}
+
+.passenger-trip-card__button--reserve:hover {
+  background: #f7d6a4;
+}
+
 .passenger-trip-card__button--disabled {
   background: #e2ded7;
   color: #7d8790;

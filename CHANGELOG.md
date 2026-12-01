@@ -7,6 +7,10 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Changed
+
+- La búsqueda de viajes (origen, destino y fecha) está ahora en la página principal, debajo de la presentación, y muestra los resultados en la misma página sin iniciar sesión. Se quitó la pestaña «Viajes disponibles» del menú público y `/viajes` redirige a la búsqueda de la página principal. El botón «Reservar» pide iniciar sesión y, al ingresar, abre la selección de asientos del viaje elegido; la vista previa de asientos ofrece también crear una cuenta (#94).
+
 ### Fixed
 
 - Un registro con una cédula nueva ya no la ocupa antes de verificar el correo. La cédula se asigna solo al verificar el correo o restablecer la contraseña; si varias cuentas sin verificar usan la misma cédula, se vincula la primera que verifique y las demás reciben un mensaje genérico. Las cuentas existentes conservan su vínculo (#92).

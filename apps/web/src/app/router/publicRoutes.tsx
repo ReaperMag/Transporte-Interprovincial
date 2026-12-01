@@ -5,7 +5,6 @@ import { ForgotPasswordPage } from '../../features/auth/pages/ForgotPasswordPage
 import { ResetPasswordPage } from '../../features/auth/pages/ResetPasswordPage';
 import { SignupPage } from '../../features/auth/pages/SignupPage';
 import { VerifyEmailPage } from '../../features/auth/pages/VerifyEmailPage';
-import { PassengerDashboardPage } from '../../features/passengers/pages/PassengerDashboardPage';
 import { PublicHomePage, PublicLayout } from '../../features/passengers/pages/PublicHomePage';
 import { PublicTripSeatsPage } from '../../features/passengers/pages/PublicTripSeatsPage';
 import './publicDashboard.css';
@@ -14,14 +13,8 @@ export const publicRoutes = (
   <>
     <Route element={<PublicLayout />}>
       <Route path="/" element={<PublicHomePage />} />
-      <Route
-        path="/viajes"
-        element={
-          <div className="public-dashboard">
-            <PassengerDashboardPage isPublic />
-          </div>
-        }
-      />
+      {/* La búsqueda ahora está en la página principal; se conserva la ruta para enlaces antiguos. */}
+      <Route path="/viajes" element={<Navigate to="/#buscar" replace />} />
       <Route path="/viajes/:tripId/asientos" element={<PublicTripSeatsPage />} />
     </Route>
     <Route path="/login" element={<LoginContainer />} />
