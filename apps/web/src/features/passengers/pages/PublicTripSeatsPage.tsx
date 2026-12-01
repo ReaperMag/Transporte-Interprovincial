@@ -141,14 +141,22 @@ export function PublicTripSeatsPage() {
             ) : (
               <p>No hay tarifas configuradas para este tramo.</p>
             )}
-            <p>Es necesario iniciar sesión para continuar con la reserva.</p>
-            <Link
-              className="public-home__primary passenger-trip-seats__login"
-              to="/login"
-              state={{ returnTo }}
-            >
-              Iniciar sesión
-            </Link>
+            <p>Es necesario iniciar sesión o crear una cuenta para continuar con la reserva.</p>
+            <div className="passenger-trip-seats__account-actions">
+              <Link
+                className="public-home__primary passenger-trip-seats__login"
+                to="/login"
+                state={{ returnTo }}
+              >
+                Iniciar sesión
+              </Link>
+              <Link
+                className="passenger-trip-seats__login passenger-trip-seats__signup"
+                to="/signup"
+              >
+                Crear cuenta
+              </Link>
+            </div>
           </div>
         )}
       </section>

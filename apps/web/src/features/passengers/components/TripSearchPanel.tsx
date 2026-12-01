@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../auth/context/useAuth';
 import {
   HISTORICAL_LOCATION_GROUP,
   normalizeGeographicSearch,
@@ -111,6 +112,26 @@ function isTripPast(trip: TripSearchResult): boolean {
   if (trip.isPast !== undefined) return trip.isPast;
   const parsed = new Date(trip.departureAt).getTime();
   return !Number.isNaN(parsed) && parsed <= Date.now();
+}
+
+/**
+ * Botón «Reservar» del buscador público. Un pasajero con sesión va directo a la
+ * selección de asientos; sin sesión, se pide iniciar sesión y, al hacerlo, el
+ * inicio de sesión devuelve al usuario a ese mismo viaje.
+ */
+function ReserveTripLink({ seatSelectionPath }: { seatSelectionPath: string }) {
+  const { account } = useAuth();
+  const hasPassengerSession = account?.accountType === 'passenger';
+
+  return (
+    <Link
+      to={hasPassengerSession ? seatSelectionPath : '/login'}
+      state={hasPassengerSession ? undefined : { returnTo: seatSelectionPath }}
+      className="passenger-trip-card__button passenger-trip-card__button--reserve"
+    >
+      Reservar
+    </Link>
+  );
 }
 
 /** Buscador de viajes (origen, destino y fecha) con sus resultados. */
@@ -517,6 +538,11 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
                       >
                         {isPublic ? 'Ver asientos y tarifas' : 'Comprar / Reservar boleto'}
                       </Link>
+                      {isPublic && (
+                        <ReserveTripLink
+                          seatSelectionPath={`/pasajero/viajes/${trip.tripId}/asientos?origen=${trip.originCityId}&destino=${trip.destinationCityId}`}
+                        />
+                      )}
                     </div>
                   )}
                 </article>
