@@ -54,26 +54,10 @@ body:has(.public-site) {
   letter-spacing: 0;
 }
 
-.public-site__links,
 .public-site__account {
   display: flex;
   align-items: center;
-  gap: 24px;
-}
-
-.public-site__account {
   gap: 12px;
-}
-
-.public-site__links {
-  gap: 36px;
-}
-
-.public-site__links a {
-  padding: 12px 0;
-  white-space: nowrap;
-  text-underline-offset: 6px;
-  text-decoration-thickness: 2px;
 }
 
 .public-site__account a {
@@ -92,11 +76,6 @@ body:has(.public-site) {
 
 .public-site__nav a:hover {
   color: #f0c992;
-}
-
-.public-site__links a:hover,
-.public-site__links a:focus-visible {
-  text-decoration: underline;
 }
 
 .public-site__account a:last-child:hover {
@@ -298,11 +277,6 @@ body:has(.public-site) {
     flex-wrap: wrap;
     gap: 16px 24px;
   }
-
-  .public-site__links {
-    order: 3;
-    width: 100%;
-  }
 }
 
 @media (max-width: 800px) {
@@ -338,11 +312,6 @@ body:has(.public-site) {
 
 @media (max-width: 480px) {
   .public-site__nav {
-    gap: 12px;
-  }
-
-  .public-site__links {
-    order: 0;
     gap: 12px;
   }
 

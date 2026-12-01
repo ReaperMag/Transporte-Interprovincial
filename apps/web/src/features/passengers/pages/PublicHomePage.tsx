@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { TripSearchPanel } from '../components/TripSearchPanel';
 
 const heroImages = Array.from(
@@ -18,11 +18,6 @@ export function PublicLayout() {
               TRANSPORTE <small>Interprovincial</small>
             </span>
           </Link>
-          <div className="public-site__links">
-            <NavLink to="/" end>
-              Inicio
-            </NavLink>
-          </div>
           <div className="public-site__account">
             <Link to="/login">Iniciar sesión</Link>
             <Link to="/signup">Crear cuenta</Link>
