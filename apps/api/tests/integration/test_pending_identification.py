@@ -7,8 +7,10 @@ debe impedir que el dueño real de la cédula se registre.
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import verify_password
 from app.modules.accounts.repository import get_account_by_email
 from app.modules.passengers.linking import (
     GENERIC_MISMATCH_MESSAGE,
@@ -155,3 +157,76 @@ def test_simultaneous_verification_of_an_office_identification(payments, fake_sm
     [stored] = passengers_with_id(engine)
     with Session(engine) as db:
         assert stored.account_id == get_account_by_email(db, CLIENT_EMAIL).id
+
+
+NEW_PASSWORD = "NuevaClave456!"
+
+
+def reset_password(client, fake_smtp, email):
+    client.post("/api/v1/auth/password/forgot", json={"email": email}, headers=ORIGIN)
+    return client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "email": email,
+            "code": fake_smtp.last_code(email),
+            "password": NEW_PASSWORD,
+            "confirmPassword": NEW_PASSWORD,
+        },
+        headers=ORIGIN,
+    )
+
+
+def test_password_reset_assigns_the_pending_identification(test_environment, fake_smtp):
+    client, engine = test_environment
+    assert signup(client, email=OWNER_EMAIL).status_code == 201
+
+    assert reset_password(client, fake_smtp, OWNER_EMAIL).status_code == 200
+
+    [stored] = passengers_with_id(engine)
+    with Session(engine) as db:
+        account = get_account_by_email(db, OWNER_EMAIL)
+        assert account.is_email_verified is True
+        assert stored.account_id == account.id
+
+
+def test_password_reset_does_not_take_an_identification_with_owner(
+    test_environment, fake_smtp
+):
+    client, engine = test_environment
+    assert signup(client, email=OWNER_EMAIL).status_code == 201
+    assert signup(client, email=UNVERIFIED_EMAIL).status_code == 201
+    assert verify(client, fake_smtp, OWNER_EMAIL).status_code == 200
+
+    late = reset_password(client, fake_smtp, UNVERIFIED_EMAIL)
+
+    assert late.status_code == 409
+    assert late.json()["detail"] == GENERIC_MISMATCH_MESSAGE
+    with Session(engine) as db:
+        account = get_account_by_email(db, UNVERIFIED_EMAIL)
+        # Se revierte todo: ni queda verificada ni cambia la contraseña.
+        assert account.is_email_verified is False
+        assert not verify_password(NEW_PASSWORD, account.password_hash)
+    [stored] = passengers_with_id(engine)
+    with Session(engine) as db:
+        assert stored.account_id == get_account_by_email(db, OWNER_EMAIL).id
+
+
+def test_password_reset_keeps_the_link_of_a_verified_account(test_environment, fake_smtp):
+    client, engine = test_environment
+    assert signup(client, email=OWNER_EMAIL).status_code == 201
+    assert verify(client, fake_smtp, OWNER_EMAIL).status_code == 200
+    [before] = passengers_with_id(engine)
+
+    assert reset_password(client, fake_smtp, OWNER_EMAIL).status_code == 200
+
+    [after] = passengers_with_id(engine)
+    assert after.id == before.id
+    assert after.account_id == before.account_id
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(Passenger)) == 1
+    logged = client.post(
+        "/api/v1/auth/login",
+        json={"email": OWNER_EMAIL, "password": NEW_PASSWORD},
+        headers=ORIGIN,
+    )
+    assert logged.status_code == 200
