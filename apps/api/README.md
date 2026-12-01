@@ -162,7 +162,8 @@ Reglas principales:
 
 - **Registro:** la cuenta del pasajero queda pendiente y se envía un código de
   6 dígitos. Si el correo falla, la cuenta igual se crea y el pasajero puede
-  pedir otro código.
+  pedir otro código. La cédula no queda asignada hasta verificar el correo
+  (ver «Asignación de la cédula al verificar»).
 - **Login sin verificar:** si la contraseña es correcta pero el pasajero no
   verificó su correo, la API responde `403` con
   `{"code": "email_not_verified", "message": "..."}`. Con una contraseña
@@ -190,6 +191,42 @@ Reglas principales:
   `accounts.is_email_verified` con `DEFAULT 1`. Todas las cuentas que ya
   existían, el `super_admin` y las cooperativas quedan verificadas; solo el
   registro público crea cuentas pendientes.
+
+## Asignación de la cédula al verificar
+
+Una cédula solo queda asignada a una cuenta cuando esa cuenta demuestra que
+controla su correo: al verificarlo o al restablecer la contraseña. Así, un
+registro que nunca se verifica no impide que el dueño real de la cédula se
+registre (issue #92). Es la misma regla de «vincular al verificar» que ya
+usaban las compras en oficina (sección siguiente), aplicada a todos los
+registros.
+
+Reglas principales:
+
+- **Registro con una cédula nueva:** no se crea el pasajero. La cédula, los
+  nombres y los apellidos se guardan en `pending_passenger_signups`, una fila
+  por cuenta. La cédula no es única en esa tabla: varias cuentas sin
+  verificar pueden declarar la misma.
+- **Cédula con cuenta:** si ya hay una cuenta vinculada a la cédula, el
+  registro se rechaza como siempre, con `409` y "La identificación ya tiene
+  un registro previo."
+- **Verificación:** si la cédula sigue libre, se crea el pasajero vinculado a
+  la cuenta con el correo de la cuenta y se borra la fila pendiente. Si
+  mientras tanto la cédula se usó en una venta de oficina, se reclama ese
+  registro con las reglas de la sección siguiente.
+- **Varias cuentas pendientes:** se vincula la primera que verifica. Las
+  demás reciben `409` con el mensaje genérico "Los datos no coinciden con el
+  registro existente de esta identificación. Acércate a una oficina de la
+  cooperativa.", que no revela los datos de la otra cuenta. Se revierte todo:
+  la cuenta no queda verificada y, si era un restablecimiento, la contraseña
+  no cambia.
+- **Verificaciones simultáneas:** la cédula única de `passengers` y una
+  asignación condicional (`account_id` solo se escribe si sigue vacío)
+  garantizan que solo una cuenta se quede con la cédula; la otra recibe el
+  mismo `409`.
+- **Cuentas existentes:** no cambian. Las que ya tenían pasajero lo
+  conservan, aunque no hayan verificado su correo. Al iniciar, la API crea la
+  tabla `pending_passenger_signups` si no existe.
 
 ## Vinculación de pasajeros registrados en oficina
 
