@@ -28,7 +28,7 @@ from app.modules.passengers.linking import (
 )
 from app.modules.passengers.models import Passenger
 from app.modules.passengers.repository import (
-    create_passenger,
+    create_pending_signup,
     get_passenger_by_id_number,
 )
 
@@ -50,9 +50,11 @@ def register_passenger(
     data: SignupRequest,
 ) -> SignupResponse:
     """
-    Registra una cuenta de pasajero y su perfil.
+    Registra una cuenta de pasajero pendiente de verificar su correo.
 
-    Las dos operaciones se realizan en una sola transacción.
+    La cédula no se asigna todavía: se concreta al verificar el correo o al
+    restablecer la contraseña (ver link_account_passenger).
+    Todas las operaciones se realizan en una sola transacción.
     Si ocurre un error, se revierten los cambios.
     """
 
@@ -82,19 +84,19 @@ def register_passenger(
             is_email_verified=False,
         )
 
-        # 5. Crear el perfil relacionado con la cuenta o, si la cédula viene
-        #    de una venta en oficina, dejar la vinculación pendiente hasta
-        #    que verifique su correo. Mientras tanto no ve esos viajes.
+        # 5. Dejar la cédula pendiente hasta que verifique su correo. Si viene
+        #    de una venta en oficina, se recuerda ese registro (no ve esos
+        #    viajes todavía). Si es nueva, solo se guardan los datos: la
+        #    cédula no queda asignada y no bloquea a su dueño real.
         if existing_passenger is not None:
             account.pending_passenger_id = existing_passenger.id
         else:
-            create_passenger(
+            create_pending_signup(
                 db,
+                account_id=account.id,
                 id_number=id_number,
                 first_name=data.firstName,
                 last_name=data.lastName,
-                email=email,
-                account_id=account.id,
             )
 
         # 6. Generar el código de verificación.

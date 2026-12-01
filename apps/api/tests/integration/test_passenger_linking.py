@@ -157,6 +157,7 @@ def test_swapped_first_and_last_names_do_not_match(payments, fake_smtp):
 def test_identification_with_an_account_is_rejected(payments, fake_smtp):
     client, _, data = payments
     assert signup(client).status_code == 201
+    assert verify(client, fake_smtp).status_code == 200
 
     other = signup(client, email="otra.persona@example.com")
 

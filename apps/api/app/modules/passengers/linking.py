@@ -1,11 +1,13 @@
 """
-Vinculación de una cuenta nueva con el pasajero registrado en una venta de
-oficina.
+Vinculación de una cuenta nueva con su cédula.
+
+Al registrarse, la cédula no se asigna a la cuenta: se asigna solo cuando la
+cuenta verifica su correo o restablece su contraseña. Así, un registro que
+nunca se verifica no impide que el dueño real de la cédula se registre.
 
 Cuando el oficinista vende un boleto, la cédula queda registrada en
 passengers sin cuenta. Si esa persona se registra después, puede reclamar
-ese registro para ver sus viajes anteriores. La vinculación se concreta solo
-cuando verifica su correo.
+ese registro para ver sus viajes anteriores, con la misma regla.
 """
 
 import unicodedata
@@ -17,6 +19,11 @@ from app.modules.accounts.models import Account
 from app.modules.notifications.models import NotificationEvent
 from app.modules.notifications.service import notify
 from app.modules.passengers.models import Passenger
+from app.modules.passengers.repository import (
+    create_passenger,
+    get_passenger_by_id_number,
+    get_pending_signup,
+)
 from app.modules.tickets.models import Ticket, TicketStatus
 
 
@@ -79,7 +86,34 @@ def link_account_passenger(db: Session, account: Account) -> Passenger | None:
     Es el único punto donde se asigna una cédula a una cuenta después del
     registro. No confirma la transacción.
     """
-    return link_pending_passenger(db, account)
+    if account.pending_passenger_id is not None:
+        return link_pending_passenger(db, account)
+    return link_pending_signup(db, account)
+
+
+def link_pending_signup(db: Session, account: Account) -> Passenger | None:
+    """
+    Asigna la cédula que la cuenta declaró al registrarse y crea su perfil de
+    pasajero. No confirma la transacción.
+    """
+    pending = get_pending_signup(db, account.id)
+    if pending is None:
+        return None
+
+    if get_passenger_by_id_number(db, pending.id_number) is not None:
+        raise PassengerLinkError()
+
+    passenger = create_passenger(
+        db,
+        id_number=pending.id_number,
+        first_name=pending.first_name,
+        last_name=pending.last_name,
+        email=account.email,
+        account_id=account.id,
+    )
+    db.delete(pending)
+    db.flush()
+    return passenger
 
 
 def link_pending_passenger(db: Session, account: Account) -> Passenger | None:

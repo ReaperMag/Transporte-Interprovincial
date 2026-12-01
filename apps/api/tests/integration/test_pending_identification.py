@@ -4,7 +4,6 @@ verifica su correo o restablece su contraseña. Un registro sin verificar no
 debe impedir que el dueño real de la cédula se registre.
 """
 
-import pytest
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.repository import get_account_by_email
@@ -15,10 +14,6 @@ UNVERIFIED_EMAIL = "sin.verificar@example.com"
 OWNER_EMAIL = "duena.real@example.com"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#92: el registro sin verificar todavía ocupa la cédula.",
-)
 def test_unverified_signup_does_not_block_the_identification(
     test_environment, fake_smtp
 ):
