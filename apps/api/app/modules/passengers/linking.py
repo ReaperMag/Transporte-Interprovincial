@@ -95,13 +95,28 @@ def link_pending_signup(db: Session, account: Account) -> Passenger | None:
     """
     Asigna la cédula que la cuenta declaró al registrarse y crea su perfil de
     pasajero. No confirma la transacción.
+
+    La cédula pudo registrarse mientras la cuenta estaba pendiente:
+    - si otra cuenta la verificó primero, se rechaza con el mensaje genérico,
+      sin revelar los datos de esa cuenta;
+    - si se usó en una venta de oficina, se reclama ese registro con las
+      mismas reglas que al registrarse (nombres y correo deben coincidir).
     """
     pending = get_pending_signup(db, account.id)
     if pending is None:
         return None
 
-    if get_passenger_by_id_number(db, pending.id_number) is not None:
-        raise PassengerLinkError()
+    existing = get_passenger_by_id_number(db, pending.id_number)
+    if existing is not None:
+        if not can_claim_passenger(
+            existing,
+            first_name=pending.first_name,
+            last_name=pending.last_name,
+            email=account.email,
+        ):
+            raise PassengerLinkError()
+        db.delete(pending)
+        return _attach_passenger(db, account, existing)
 
     passenger = create_passenger(
         db,
@@ -139,10 +154,18 @@ def link_pending_passenger(db: Session, account: Account) -> Passenger | None:
     ):
         raise PassengerLinkError()
 
+    account.pending_passenger_id = None
+    return _attach_passenger(db, account, passenger)
+
+
+def _attach_passenger(db: Session, account: Account, passenger: Passenger) -> Passenger:
+    """
+    Vincula un pasajero existente (sin cuenta) y avisa los viajes que tenía.
+    Conserva sus datos y solo completa el correo si estaba vacío.
+    """
     passenger.account_id = account.id
     if not passenger.email:
         passenger.email = account.email
-    account.pending_passenger_id = None
     db.flush()
 
     notify_linked_trips(db, account, passenger)
