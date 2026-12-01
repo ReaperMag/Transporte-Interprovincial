@@ -361,4 +361,21 @@ body:has(.public-site) {
   .public-dashboard {
     padding: 28px 16px 32px;
   }
+
+  /* En celular el buscador aparece antes y aprovecha más el ancho de la pantalla */
+  .public-home__hero {
+    min-height: 0;
+  }
+
+  .public-home__hero-content {
+    padding-bottom: 48px;
+  }
+
+  .public-home__search {
+    padding: 20px 12px 8px;
+  }
+
+  .public-home__search .passenger-dashboard__routes-section {
+    padding: 16px 14px;
+  }
 }
