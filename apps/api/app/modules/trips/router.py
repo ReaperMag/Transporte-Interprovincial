@@ -12,6 +12,7 @@ from app.modules.staff.models import Staff
 from app.modules.trips import service
 from app.modules.trips.schemas import (
     CityOption,
+    TripRoutePath,
     TripSearchResult,
 )
 
@@ -88,6 +89,44 @@ def search_public_trips(
         end_date=end_date,
         include_past=True,
     )
+
+
+def _route_path_or_404(
+    db: Session,
+    trip_id: int,
+    origin_city_id: int | None,
+    destination_city_id: int | None,
+) -> TripRoutePath:
+    path = service.get_trip_route_path(db, trip_id, origin_city_id, destination_city_id)
+    if path is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró el recorrido de este viaje.",
+        )
+    return path
+
+
+@router.get("/public/{trip_id}/route-path", response_model=TripRoutePath)
+def get_public_trip_route_path(
+    trip_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    origin_city_id: Annotated[int | None, Query(gt=0)] = None,
+    destination_city_id: Annotated[int | None, Query(gt=0)] = None,
+):
+    """Recorrido del viaje (origen, paradas y destino) para dibujarlo en un mapa."""
+    return _route_path_or_404(db, trip_id, origin_city_id, destination_city_id)
+
+
+@router.get("/{trip_id}/route-path", response_model=TripRoutePath)
+def get_trip_route_path(
+    trip_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[Account, Depends(require_passenger)],
+    origin_city_id: Annotated[int | None, Query(gt=0)] = None,
+    destination_city_id: Annotated[int | None, Query(gt=0)] = None,
+):
+    """Igual que la versión pública, para pasajeros con sesión."""
+    return _route_path_or_404(db, trip_id, origin_city_id, destination_city_id)
 
 
 @router.get(

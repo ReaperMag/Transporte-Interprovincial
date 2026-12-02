@@ -152,3 +152,41 @@ def test_public_search_without_date_keeps_the_seven_day_window(scenario):
 
     assert response.status_code == 200, response.text
     assert [trip["tripId"] for trip in response.json()] == [data["trip_id"]]
+
+
+def test_route_path_lists_origin_stops_and_destination_with_coordinates(scenario):
+    client, _, data = scenario
+    url = f"/api/v1/trips/public/{data['trip_id']}/route-path"
+
+    response = client.get(url)
+
+    assert response.status_code == 200, response.text
+    points = response.json()["points"]
+    assert [(p["name"], p["kind"]) for p in points] == [
+        ("Quito", "origin"),
+        ("Latacunga", "stop"),
+        ("Ambato", "stop"),
+        ("Loja", "destination"),
+    ]
+    assert all(p["latitude"] is not None and p["longitude"] is not None for p in points)
+    assert all(p["inSegment"] for p in points)
+
+
+def test_route_path_marks_points_outside_the_searched_segment(scenario):
+    client, _, data = scenario
+
+    response = client.get(
+        f"/api/v1/trips/public/{data['trip_id']}/route-path",
+        params={"origin_city_id": data["latacunga"], "destination_city_id": data["ambato"]},
+    )
+
+    assert [p["inSegment"] for p in response.json()["points"]] == [False, True, True, False]
+
+
+def test_route_path_returns_404_for_unknown_trip_and_requires_login_for_private_url(scenario):
+    client, _, data = scenario
+
+    assert client.get("/api/v1/trips/public/999999/route-path").status_code == 404
+    assert client.get(f"/api/v1/trips/{data['trip_id']}/route-path").status_code == 401
+    login(client, "ana@example.com")
+    assert client.get(f"/api/v1/trips/{data['trip_id']}/route-path").status_code == 200
