@@ -606,36 +606,167 @@ interface TripRouteProgressProps {
 }
 
 function TripRouteProgress({ stops, currentStopIndex }: TripRouteProgressProps) {
+  const progress =
+    stops.length <= 1 ? 100 : (currentStopIndex / (stops.length - 1)) * 100;
+  const currentStop = stops[currentStopIndex];
+  const routeStartX = 70;
+  const routeEndX = 930;
+  const routeProgressX =
+    routeStartX + ((routeEndX - routeStartX) * progress) / 100;
+  const busX = Math.max(routeStartX + 8, Math.min(routeEndX - 8, routeProgressX));
+
   return (
     <section className="personal-bus__route-progress" aria-label="Progreso del recorrido">
       <div className="personal-bus__route-progress-heading">
-        <span>Recorrido en curso</span>
+        <span>
+          Recorrido en curso
+          {currentStop && <small>Ruta hacia {currentStop.cityName}</small>}
+        </span>
         <strong>
           {currentStopIndex + 1} de {stops.length} paradas
         </strong>
       </div>
-      <ol>
-        {stops.map((stop, index) => {
-          const state =
-            index < currentStopIndex
-              ? 'completed'
-              : index === currentStopIndex
-                ? 'current'
-                : 'pending';
-          return (
-            <li
-              key={stop.cityId}
-              className={`personal-bus__route-stop personal-bus__route-stop--${state}`}
-            >
-              <span className="personal-bus__route-dot" aria-hidden="true" />
-              <span className="personal-bus__route-stop-name">
-                {stop.cityName}
-                {state === 'current' && <small>Parada actual</small>}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="personal-bus__route-map">
+        <svg
+          className="personal-bus__route-illustration"
+          viewBox="0 0 1000 210"
+          role="img"
+          aria-label={`Bus en ${currentStop?.cityName ?? 'el recorrido'}`}
+        >
+          <defs>
+            <linearGradient id="route-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#dff3f4" />
+              <stop offset="100%" stopColor="#f7fbfb" />
+            </linearGradient>
+            <linearGradient id="route-road" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#71878d" />
+              <stop offset="100%" stopColor="#4d6267" />
+            </linearGradient>
+            <linearGradient id="route-bus-body" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#43b7c7" />
+              <stop offset="100%" stopColor="#147587" />
+            </linearGradient>
+            <filter id="route-bus-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" />
+            </filter>
+          </defs>
+
+          <rect x="0" y="0" width="1000" height="210" rx="18" fill="url(#route-sky)" />
+          <circle cx="890" cy="44" r="24" fill="#f4cf64" opacity="0.9" />
+          <path
+            d="M0 112 C150 76 250 92 355 112 C485 136 608 78 738 96 C848 111 930 80 1000 74 L1000 210 L0 210 Z"
+            fill="#b9d3cc"
+            opacity="0.55"
+          />
+          <path
+            d="M0 126 C170 104 286 122 420 130 C600 140 730 96 1000 112 L1000 210 L0 210 Z"
+            fill="#d7e5ce"
+            opacity="0.9"
+          />
+
+          <path d="M34 150 H966" stroke="#ecf3ef" strokeWidth="58" strokeLinecap="round" />
+          <path d="M34 150 H966" stroke="url(#route-road)" strokeWidth="46" strokeLinecap="round" />
+          <path
+            d="M58 150 H942"
+            stroke="#e7efdf"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray="24 18"
+            opacity="0.9"
+          />
+          <path
+            d={`M${routeStartX} 150 H${routeProgressX}`}
+            stroke="#21a17a"
+            strokeWidth="7"
+            strokeLinecap="round"
+            opacity="0.95"
+          />
+
+          {stops.map((stop, index) => {
+            const stopX =
+              stops.length <= 1
+                ? routeStartX
+                : routeStartX + ((routeEndX - routeStartX) * index) / (stops.length - 1);
+            const completed = index <= currentStopIndex;
+            return (
+              <g key={stop.cityId}>
+                {index === currentStopIndex && (
+                  <circle cx={stopX} cy="150" r="16" fill="#21a17a" opacity="0.14">
+                    <animate attributeName="r" values="12;22;12" dur="2s" repeatCount="indefinite" />
+                    <animate attributeName="opacity" values="0.25;0.06;0.25" dur="2s" repeatCount="indefinite" />
+                  </circle>
+                )}
+                <circle
+                  cx={stopX}
+                  cy="150"
+                  r="7"
+                  fill={completed ? '#ffffff' : '#cbd6d8'}
+                  stroke={completed ? '#168c69' : '#87999d'}
+                  strokeWidth="4"
+                />
+              </g>
+            );
+          })}
+
+          <ellipse
+            cx={busX}
+            cy="181"
+            rx="78"
+            ry="8"
+            fill="#26383d"
+            opacity="0.22"
+            filter="url(#route-bus-shadow)"
+          />
+          <g
+            key={currentStopIndex}
+            className="personal-bus__route-bus-moving"
+            transform={`translate(${busX - 78} 84)`}
+          >
+            <rect x="12" y="18" width="132" height="73" rx="20" fill="url(#route-bus-body)" stroke="#123d45" strokeWidth="4" />
+            <path d="M28 18 Q34 4 48 4 H112 Q126 4 132 18 Z" fill="#d9eff0" stroke="#123d45" strokeWidth="4" />
+            <rect x="24" y="30" width="23" height="31" rx="4" fill="#a9dde3" stroke="#123d45" strokeWidth="3" />
+            <rect x="51" y="30" width="23" height="31" rx="4" fill="#a9dde3" stroke="#123d45" strokeWidth="3" />
+            <rect x="78" y="30" width="23" height="31" rx="4" fill="#a9dde3" stroke="#123d45" strokeWidth="3" />
+            <rect x="105" y="29" width="29" height="40" rx="8" fill="#b5e2e6" stroke="#123d45" strokeWidth="3" />
+            <rect x="20" y="70" width="20" height="21" rx="4" fill="#edf9f9" stroke="#123d45" strokeWidth="3" />
+            <path d="M108 69 H134" stroke="#f2cb55" strokeWidth="5" />
+            <rect x="8" y="78" width="12" height="8" rx="4" fill="#fff4af" />
+            <circle cx="42" cy="91" r="13" fill="#26383d" />
+            <circle cx="42" cy="91" r="6" fill="#aebabc" />
+            <circle cx="117" cy="91" r="13" fill="#26383d" />
+            <circle cx="117" cy="91" r="6" fill="#aebabc" />
+            <rect x="12" y="91" width="132" height="9" rx="4" fill="#0d5a68" opacity="0.85" />
+          </g>
+        </svg>
+        <ol
+          style={{
+            gridTemplateColumns: `repeat(${stops.length}, minmax(112px, 1fr))`,
+          }}
+        >
+          {stops.map((stop, index) => {
+            const state =
+              index < currentStopIndex
+                ? 'completed'
+                : index === currentStopIndex
+                  ? 'current'
+                  : 'pending';
+            return (
+              <li
+                key={stop.cityId}
+                className={`personal-bus__route-stop personal-bus__route-stop--${state}`}
+              >
+                <span className="personal-bus__route-dot" aria-hidden="true" />
+                <span className="personal-bus__route-stop-name">
+                  {stop.cityName}
+                  {state === 'completed' && <small>Completada</small>}
+                  {state === 'current' && <small>Parada actual</small>}
+                  {state === 'pending' && <small>Pendiente</small>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 }
