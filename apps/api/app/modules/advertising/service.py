@@ -1,16 +1,19 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
+from app.modules.advertising.card_validation import validate_simulated_mastercard
 from app.modules.advertising.models import (
     AdvertisementStatus,
+    AdvertisingConfiguration,
     AdvertisingPaymentMethod,
     AdvertisingPaymentStatus,
     RouteAdvertisement,
     RouteAdvertisementPayment,
+    RouteAdvertisementPaymentAttempt,
 )
 from app.modules.cooperatives.models import Cooperative
 from app.modules.routes.models import Route
@@ -34,6 +37,14 @@ class AdvertisementPaymentConflictError(Exception):
 
 
 class InvalidAdvertisementDurationError(Exception):
+    pass
+
+
+class InvalidSimulatedPaymentError(Exception):
+    pass
+
+
+class AdvertisingLimitBelowCurrentUsageError(Exception):
     pass
 
 
@@ -132,9 +143,22 @@ def _slot_usage(db: Session, cooperative_id: int) -> int:
     ) or 0
 
 
+def _advertising_configuration(db: Session) -> AdvertisingConfiguration:
+    configuration = db.get(AdvertisingConfiguration, 1)
+    if configuration is None:
+        configuration = AdvertisingConfiguration(
+            id=1,
+            max_slots_per_cooperative=settings.advertising_max_slots_per_cooperative,
+        )
+        db.add(configuration)
+        db.commit()
+        db.refresh(configuration)
+    return configuration
+
+
 def slot_limit(db: Session, cooperative_id: int) -> dict[str, int]:
     expire_advertisements(db)
-    maximum = settings.advertising_max_slots_per_cooperative
+    maximum = _advertising_configuration(db).max_slots_per_cooperative
     occupied = _slot_usage(db, cooperative_id)
     return {
         "max_slots": maximum,
@@ -143,12 +167,135 @@ def slot_limit(db: Session, cooperative_id: int) -> dict[str, int]:
     }
 
 
+def update_slot_limit(db: Session, maximum: int) -> int:
+    if isinstance(maximum, bool) or maximum <= 0:
+        raise ValueError("El límite debe ser un entero positivo.")
+    expire_advertisements(db)
+    over_limit = db.execute(
+        select(RouteAdvertisement.cooperative_id)
+        .where(
+            RouteAdvertisement.status.in_(
+                (AdvertisementStatus.PENDING, AdvertisementStatus.ACTIVE)
+            ),
+            or_(
+                RouteAdvertisement.expires_at.is_(None),
+                RouteAdvertisement.expires_at > _now(),
+            ),
+        )
+        .group_by(RouteAdvertisement.cooperative_id)
+        .having(func.count(RouteAdvertisement.id) > maximum)
+    ).first()
+    if over_limit is not None:
+        raise AdvertisingLimitBelowCurrentUsageError
+
+    configuration = _advertising_configuration(db)
+    configuration.max_slots_per_cooperative = maximum
+    db.commit()
+    return maximum
+
+
 def _advertisement_query():
     return select(RouteAdvertisement).options(
+        joinedload(RouteAdvertisement.cooperative),
         joinedload(RouteAdvertisement.route).joinedload(Route.origin_city),
         joinedload(RouteAdvertisement.route).joinedload(Route.destination_city),
-        joinedload(RouteAdvertisement.payment),
+        joinedload(RouteAdvertisement.payment).joinedload(
+            RouteAdvertisementPayment.attempts
+        ),
     )
+
+
+def admin_overview(
+    db: Session,
+    cooperative_id: int | None = None,
+    route_id: int | None = None,
+    status: AdvertisementStatus | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict:
+    now = _now()
+    expire_advertisements(db, now)
+    all_advertisements = db.scalars(
+        _advertisement_query().order_by(
+            RouteAdvertisement.created_at.desc(), RouteAdvertisement.id.desc()
+        )
+    ).unique().all()
+    summary = {
+        "active_advertisements": sum(
+            item.status == AdvertisementStatus.ACTIVE for item in all_advertisements
+        ),
+        "expired_advertisements": sum(
+            item.status == AdvertisementStatus.EXPIRED for item in all_advertisements
+        ),
+        "approved_payments": sum(
+            attempt.status == AdvertisingPaymentStatus.APPROVED
+            for item in all_advertisements
+            for attempt in item.payment.attempts
+        ),
+        "rejected_payments": sum(
+            attempt.status == AdvertisingPaymentStatus.REJECTED
+            for item in all_advertisements
+            for attempt in item.payment.attempts
+        ),
+    }
+
+    filters = []
+    if cooperative_id is not None:
+        filters.append(RouteAdvertisement.cooperative_id == cooperative_id)
+    if route_id is not None:
+        filters.append(RouteAdvertisement.route_id == route_id)
+    if status is not None:
+        filters.append(RouteAdvertisement.status == status)
+    if date_from is not None:
+        filters.append(
+            RouteAdvertisement.created_at
+            >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)
+        )
+    if date_to is not None:
+        filters.append(
+            RouteAdvertisement.created_at
+            < datetime.combine(
+                date_to + timedelta(days=1), time.min, tzinfo=timezone.utc
+            )
+        )
+
+    query = _advertisement_query().order_by(
+        RouteAdvertisement.created_at.desc(), RouteAdvertisement.id.desc()
+    )
+    if filters:
+        query = query.where(*filters)
+    advertisements = db.scalars(query).unique().all()
+    cooperatives = db.scalars(
+        select(Cooperative).order_by(Cooperative.name)
+    ).all()
+    maximum = _advertising_configuration(db).max_slots_per_cooperative
+    return {
+        "items": [
+            {
+                **_advertisement_read(advertisement),
+                "cooperative_name": advertisement.cooperative.name,
+            }
+            for advertisement in advertisements
+        ],
+        "summary": summary,
+        "max_slots_per_cooperative": maximum,
+        "cooperatives": [
+            {"id": cooperative.id, "name": cooperative.name}
+            for cooperative in cooperatives
+        ],
+    }
+
+
+def _payment_history_read(attempt: RouteAdvertisementPaymentAttempt) -> dict:
+    return {
+        "id": attempt.id,
+        "amount": attempt.amount,
+        "method": attempt.method,
+        "transaction_reference": attempt.transaction_reference,
+        "status": attempt.status,
+        "attempted_at": _as_utc(attempt.attempted_at),
+        "approved_at": _as_utc(attempt.approved_at),
+    }
 
 
 def _advertisement_read(advertisement: RouteAdvertisement) -> dict:
@@ -179,6 +326,9 @@ def _advertisement_read(advertisement: RouteAdvertisement) -> dict:
             "attempted_at": _as_utc(payment.attempted_at),
             "approved_at": _as_utc(payment.approved_at),
         },
+        "payment_history": [
+            _payment_history_read(attempt) for attempt in payment.attempts
+        ],
     }
 
 
@@ -222,6 +372,62 @@ def create_advertisement(
     db.add(advertisement)
     db.commit()
     return get_advertisement(db, cooperative_id, advertisement.id)
+
+
+def process_simulated_payment(
+    db: Session,
+    cooperative_id: int,
+    advertisement_id: int,
+    card_number: str,
+    expiry_date: str,
+    security_code: str,
+) -> dict:
+    advertisement = db.scalars(
+        _advertisement_query().where(
+            RouteAdvertisement.id == advertisement_id,
+            RouteAdvertisement.cooperative_id == cooperative_id,
+        )
+    ).unique().first()
+    if advertisement is None:
+        raise AdvertisementNotFoundError
+    payment = advertisement.payment
+    if (
+        advertisement.status != AdvertisementStatus.PENDING
+        or payment.status == AdvertisingPaymentStatus.APPROVED
+    ):
+        raise AdvertisementPaymentConflictError
+
+    attempted_at = _now()
+    payment.amount = advertisement.total_amount
+    payment.method = AdvertisingPaymentMethod.CARD
+    payment.status = AdvertisingPaymentStatus.PENDING
+    payment.attempted_at = attempted_at
+    payment.approved_at = None
+    attempt = RouteAdvertisementPaymentAttempt(
+        amount=advertisement.total_amount,
+        method=AdvertisingPaymentMethod.CARD,
+        status=AdvertisingPaymentStatus.PENDING,
+        attempted_at=attempted_at,
+    )
+    payment.attempts.append(attempt)
+
+    if not validate_simulated_mastercard(card_number, expiry_date, security_code):
+        payment.status = AdvertisingPaymentStatus.REJECTED
+        attempt.status = AdvertisingPaymentStatus.REJECTED
+        db.commit()
+        raise InvalidSimulatedPaymentError
+
+    payment.status = AdvertisingPaymentStatus.APPROVED
+    payment.approved_at = attempted_at
+    advertisement.starts_at = attempted_at
+    advertisement.expires_at = attempted_at + timedelta(
+        days=advertisement.duration_days
+    )
+    advertisement.status = AdvertisementStatus.ACTIVE
+    attempt.status = AdvertisingPaymentStatus.APPROVED
+    attempt.approved_at = attempted_at
+    db.commit()
+    return get_advertisement(db, cooperative_id, advertisement_id)
 
 
 def list_advertisements(db: Session, cooperative_id: int) -> list[dict]:
@@ -317,6 +523,15 @@ def approve_advertisement_payment(
     advertisement.starts_at = start
     advertisement.expires_at = start + timedelta(days=advertisement.duration_days)
     advertisement.status = AdvertisementStatus.ACTIVE
+    advertisement.payment.attempts.append(
+        RouteAdvertisementPaymentAttempt(
+            amount=advertisement.total_amount,
+            method=advertisement.payment.method,
+            status=AdvertisingPaymentStatus.APPROVED,
+            attempted_at=_as_utc(advertisement.payment.attempted_at) or start,
+            approved_at=start,
+        )
+    )
     db.commit()
     return get_advertisement(db, cooperative_id, advertisement_id)
 
@@ -342,5 +557,13 @@ def reject_advertisement_payment(
         raise AdvertisementPaymentConflictError
 
     advertisement.payment.status = AdvertisingPaymentStatus.REJECTED
+    advertisement.payment.attempts.append(
+        RouteAdvertisementPaymentAttempt(
+            amount=advertisement.total_amount,
+            method=advertisement.payment.method,
+            status=AdvertisingPaymentStatus.REJECTED,
+            attempted_at=_as_utc(advertisement.payment.attempted_at) or _now(),
+        )
+    )
     db.commit()
     return get_advertisement(db, cooperative_id, advertisement_id)

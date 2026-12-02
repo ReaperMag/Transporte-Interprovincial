@@ -81,6 +81,24 @@ def create_advertisement(client, route_id: int, duration_days: int = 3):
     )
 
 
+def pay_advertisement(
+    client,
+    advertisement_id: int,
+    card_number: str = "5555555555554444",
+    expiry_date: str = "2027-01",
+    security_code: str = "123",
+):
+    return client.post(
+        f"{ADVERTISING_URL}/{advertisement_id}/simulate-payment",
+        json={
+            "cardNumber": card_number,
+            "expiryDate": expiry_date,
+            "securityCode": security_code,
+        },
+        headers=ORIGIN,
+    )
+
+
 def create_second_eligible_route(engine, route_id: int) -> int:
     with Session(engine) as db:
         original_route = db.get(Route, route_id)
@@ -301,6 +319,7 @@ def test_cooperative_cannot_read_another_cooperatives_advertisement(scenario):
     assert client.get(f"{ADVERTISING_URL}/{advertisement_id}").status_code == 404
     assert client.get(ADVERTISING_URL).json() == []
     assert create_advertisement(client, data["route_id"]).status_code == 409
+    assert pay_advertisement(client, advertisement_id).status_code == 404
 
 
 def test_approval_sets_start_and_expiration_from_approval_time(scenario):
@@ -330,6 +349,150 @@ def test_approval_sets_start_and_expiration_from_approval_time(scenario):
     assert created.json()["id"] in {
         item["id"] for item in client.get("/api/v1/advertising/active").json()
     }
+
+
+def test_valid_simulated_payment_activates_advertisement_transactionally(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "pago-aprobado@example.com")
+    login(client, "pago-aprobado@example.com")
+    created = create_advertisement(client, data["route_id"], duration_days=7)
+    assert created.status_code == 201, created.text
+
+    paid = pay_advertisement(client, created.json()["id"])
+
+    assert paid.status_code == 200, paid.text
+    assert "5555555555554444" not in paid.text
+    assert '"123"' not in paid.text
+    advertisement = paid.json()
+    assert advertisement["status"] == "active"
+    assert advertisement["payment"]["status"] == "approved"
+    assert advertisement["payment"]["amount"] == "14.00"
+    assert advertisement["startsAt"] == advertisement["payment"]["approvedAt"]
+    start = datetime.fromisoformat(advertisement["startsAt"])
+    expiration = datetime.fromisoformat(advertisement["expiresAt"])
+    assert expiration - start == timedelta(days=7)
+    assert [attempt["status"] for attempt in advertisement["paymentHistory"]] == [
+        "approved"
+    ]
+
+
+def test_invalid_simulated_payment_is_recorded_without_exposing_card_data(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "pago-rechazado@example.com")
+    login(client, "pago-rechazado@example.com")
+    created = create_advertisement(client, data["route_id"])
+    assert created.status_code == 201, created.text
+    card_number = "5555555555554445"
+    security_code = "987"
+
+    rejected = pay_advertisement(
+        client,
+        created.json()["id"],
+        card_number=card_number,
+        security_code=security_code,
+    )
+
+    assert rejected.status_code == 422
+    assert card_number not in rejected.text
+    assert security_code not in rejected.text
+    advertisement = client.get(f"{ADVERTISING_URL}/{created.json()['id']}").json()
+    assert advertisement["status"] == "pending"
+    assert advertisement["startsAt"] is None
+    assert advertisement["expiresAt"] is None
+    assert advertisement["payment"]["status"] == "rejected"
+    assert advertisement["paymentHistory"][0]["status"] == "rejected"
+    assert all(
+        item["id"] != created.json()["id"]
+        for item in client.get("/api/v1/advertising/active").json()
+    )
+
+
+def test_cooperative_can_retry_a_rejected_payment_and_history_is_preserved(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "reintento@example.com")
+    login(client, "reintento@example.com")
+    created = create_advertisement(client, data["route_id"])
+    assert created.status_code == 201, created.text
+    advertisement_id = created.json()["id"]
+
+    rejected = pay_advertisement(client, advertisement_id, card_number="5555555555554445")
+    approved = pay_advertisement(client, advertisement_id)
+
+    assert rejected.status_code == 422
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "active"
+    assert [attempt["status"] for attempt in approved.json()["paymentHistory"]] == [
+        "rejected",
+        "approved",
+    ]
+
+
+def test_advertising_administration_is_restricted_to_admins(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "admin-solo-coop@example.com")
+    login(client, "admin-solo-coop@example.com")
+
+    overview = client.get("/api/v1/admin/advertising")
+    update = client.put(
+        "/api/v1/admin/advertising/slot-limit",
+        json={"maxSlots": 10},
+        headers=ORIGIN,
+    )
+
+    assert overview.status_code == 403
+    assert update.status_code == 403
+
+
+def test_admin_can_filter_advertising_history_and_safely_change_global_limit(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    second_route_id = create_second_eligible_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "historial-admin-coop@example.com")
+    login(client, "historial-admin-coop@example.com")
+    first = create_advertisement(client, data["route_id"])
+    second = create_advertisement(client, second_route_id)
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert pay_advertisement(client, first.json()["id"]).status_code == 200
+    client.post("/api/v1/auth/logout", headers=ORIGIN)
+
+    create_super_admin(engine)
+    login(client, "publicidad-admin@example.com")
+    overview = client.get(
+        f"/api/v1/admin/advertising?cooperative_id={cooperative_id}&status=active"
+    )
+
+    assert overview.status_code == 200, overview.text
+    data_out = overview.json()
+    assert len(data_out["items"]) == 1
+    assert data_out["items"][0]["id"] == first.json()["id"]
+    assert data_out["items"][0]["cooperativeName"] == "Cooperativa Andina"
+    assert data_out["items"][0]["paymentHistory"][0]["status"] == "approved"
+    assert data_out["summary"]["activeAdvertisements"] == 1
+    assert data_out["summary"]["approvedPayments"] == 1
+    assert data_out["maxSlotsPerCooperative"] == 5
+
+    reduced = client.put(
+        "/api/v1/admin/advertising/slot-limit",
+        json={"maxSlots": 1},
+        headers=ORIGIN,
+    )
+
+    assert reduced.status_code == 409
+    unchanged = client.get("/api/v1/admin/advertising")
+    assert unchanged.json()["maxSlotsPerCooperative"] == 5
+
+    updated = client.put(
+        "/api/v1/admin/advertising/slot-limit",
+        json={"maxSlots": 3},
+        headers=ORIGIN,
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["maxSlotsPerCooperative"] == 3
 
 
 def test_rejected_payment_does_not_activate_advertisement(scenario):
