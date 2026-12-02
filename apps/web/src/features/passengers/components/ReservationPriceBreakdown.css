@@ -94,3 +94,28 @@
   font-size: 1.05rem;
   font-weight: 700;
 }
+
+/* Separa el desglose del contenido que le sigue (por ejemplo, «Volver a las rutas») */
+.reservation-price-breakdown {
+  margin-bottom: 16px;
+}
+
+/* Celular */
+@media (max-width: 480px) {
+  .reservation-price-breakdown__seat {
+    padding: 10px;
+  }
+
+  .reservation-price-breakdown__details,
+  .reservation-price-breakdown__totals {
+    font-size: 0.82rem;
+  }
+}
+
+/* Pantallas muy angostas: el precio del asiento baja debajo del nombre */
+@media (max-width: 360px) {
+  .reservation-price-breakdown__seat-header {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
