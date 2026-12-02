@@ -172,7 +172,7 @@ Buscar viaje → Seleccionar asientos → Crear reserva → Registrar comprobant
 Un visitante no registrado puede buscar viajes directamente en la página principal (`/`), debajo de la presentación del sistema, sin abrir otra pestaña ni iniciar sesión:
 
 1. Elige el origen y el destino (provincia, cantón y localidad) y la fecha del viaje en el calendario. Se puede elegir cualquier día entre hoy y los próximos 90 días; los botones ‹ › avanzan de un día en un día.
-2. Los resultados de esa fecha aparecen en la misma página, con horario, duración, disponibilidad y tarifas. Si ese día no hay viajes publicados, se muestra un aviso para probar otra fecha.
+2. Los resultados de esa fecha aparecen en la misma página. Cada viaje es una fila horizontal de ancho completo con, de izquierda a derecha: la hora de salida y la llegada aproximada (≈, calculada con la duración de la ruta), la ruta y su estado, la cooperativa y el bus, los asientos libres, el precio «Desde» con las tarifas por tipo de asiento y los botones. En tablet y celular la fila se reorganiza sin desplazamiento horizontal. Si ese día no hay viajes publicados, se muestra un aviso para probar otra fecha.
 3. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
 4. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
 
