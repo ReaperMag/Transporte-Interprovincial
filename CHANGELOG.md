@@ -7,6 +7,10 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Fixed
+
+- El pago de la publicidad de rutas acepta tarjetas Visa además de Mastercard, y los textos y mensajes de error indican las tarjetas admitidas (#161).
+
 ## [1.2.0] - 2026-12-02
 
 Versión estable que reúne el trabajo integrado en `develop` desde la versión 1.1.0-beta.1. Es la primera versión que se puede ejecutar con Docker.

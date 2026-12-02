@@ -321,7 +321,9 @@ Las rutas viven bajo `/api/v1`. Cada contratación cubre una ruta de una
 cooperativa. Solo se ofrecen rutas
 activas con viajes futuros que tengan asientos disponibles. La creación calcula
 el importe en el backend, guarda la tarifa diaria aplicada y crea un pago
-pendiente. El pago simulado valida en el backend una Mastercard ficticia y
+pendiente. El pago simulado valida en el backend una tarjeta ficticia Visa
+(13, 16 o 19 dígitos, prefijo `4`) o Mastercard (16 dígitos, prefijos 51–55 o
+2221–2720), con dígito verificador, vencimiento vigente y código de 3 dígitos, y
 activa la publicidad al aprobarse. El número, vencimiento y código de seguridad
 se reciben solo para validar la simulación; no se guardan ni se incluyen en
 respuestas o registros de intentos. No se conecta a una pasarela bancaria.
