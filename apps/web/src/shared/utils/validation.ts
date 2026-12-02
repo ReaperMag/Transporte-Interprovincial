@@ -161,3 +161,21 @@ export function preventNonNumericKeys(event: KeyboardEvent<HTMLInputElement>): v
     event.preventDefault();
   }
 }
+
+/** Requisitos de una contraseña segura, en el mismo orden en que se muestran. */
+export const PASSWORD_REQUIREMENTS: { label: string; isMet: (value: string) => boolean }[] = [
+  { label: 'Al menos 8 caracteres', isMet: (value) => value.length >= 8 },
+  { label: 'Una letra mayúscula', isMet: (value) => /[A-ZÁÉÍÓÚÑ]/.test(value) },
+  { label: 'Una letra minúscula', isMet: (value) => /[a-záéíóúñ]/.test(value) },
+  { label: 'Un número', isMet: (value) => /\d/.test(value) },
+  { label: 'Un símbolo, como ! # o @', isMet: (value) => /[^\w\s]|_/.test(value) },
+];
+
+export function passwordError(value: string): string | null {
+  if (!value) {
+    return 'Ingresa una contraseña.';
+  }
+  return PASSWORD_REQUIREMENTS.every((requirement) => requirement.isMet(value))
+    ? null
+    : 'La contraseña no cumple todos los requisitos.';
+}

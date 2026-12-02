@@ -131,6 +131,23 @@ def validate_digits(value: str) -> str:
     return value
 
 
+def validate_password(value: str) -> str:
+    """Contraseña segura: al menos una mayúscula, una minúscula, un número y un símbolo."""
+    missing = []
+    if not re.search(r"[A-ZÁÉÍÓÚÑ]", value):
+        missing.append("una mayúscula")
+    if not re.search(r"[a-záéíóúñ]", value):
+        missing.append("una minúscula")
+    if not re.search(r"\d", value):
+        missing.append("un número")
+    if not re.search(r"[^\w\s]|_", value):
+        missing.append("un símbolo")
+    if missing:
+        items = missing[0] if len(missing) == 1 else ", ".join(missing[:-1]) + " y " + missing[-1]
+        raise ValueError(f"La contraseña debe tener al menos {items}.")
+    return value
+
+
 Cedula = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_cedula)]
 Ruc = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_ruc)]
 Phone = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_phone)]
@@ -138,6 +155,7 @@ PersonName = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_per
 PlaceName = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_place_name)]
 Plate = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_plate)]
 Digits = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_digits)]
+StrongPassword = Annotated[str, AfterValidator(validate_password)]
 EmailWithDomain = Annotated[
     EmailStr,
     BeforeValidator(_strip),

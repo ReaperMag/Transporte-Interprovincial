@@ -4,6 +4,7 @@ from app.core.validators import (
     validate_cedula,
     validate_digits,
     validate_email_domain,
+    validate_password,
     validate_person_name,
     validate_phone,
     validate_place_name,
@@ -117,3 +118,22 @@ def test_digits_only_fields():
     assert validate_digits("025") == "025"
     with pytest.raises(ValueError):
         validate_digits("25A")
+
+
+@pytest.mark.parametrize("value", ["ClaveSegura123!", "Clave_1234", "Ñandú2026#"])
+def test_valid_passwords(value):
+    assert validate_password(value) == value
+
+
+@pytest.mark.parametrize(
+    ("value", "missing"),
+    [
+        ("clave123!", "una mayúscula"),
+        ("CLAVE123!", "una minúscula"),
+        ("ClaveSegura!", "un número"),
+        ("ClaveSegura123", "un símbolo"),
+    ],
+)
+def test_passwords_missing_a_requirement(value, missing):
+    with pytest.raises(ValueError, match=missing):
+        validate_password(value)
