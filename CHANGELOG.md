@@ -12,6 +12,7 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 - La búsqueda de viajes (origen, destino y fecha) está ahora en la página principal, debajo de la presentación, y muestra los resultados en la misma página sin iniciar sesión. Se quitó la pestaña «Viajes disponibles» del menú público y `/viajes` redirige a la búsqueda de la página principal. El botón «Reservar» pide iniciar sesión y, al ingresar, abre la selección de asientos del viaje elegido; la vista previa de asientos ofrece también crear una cuenta (#94).
 - Las pestañas de los próximos 7 días se reemplazaron por un calendario que permite buscar viajes en cualquier fecha entre hoy y los próximos 90 días, tanto en la página principal como en el panel del pasajero. Si la fecha elegida no tiene viajes publicados, se muestra un aviso. `/trips/public/search` acepta `travel_date`; sin fecha, mantiene los próximos 7 días (#96).
 - `/trips/search` y `/trips/public/search` responden `422` si `travel_date` es una fecha pasada o supera los 90 días. Antes, `/trips/search` devolvía una lista vacía con fechas pasadas (#96).
+- Los viajes disponibles se muestran en filas horizontales de ancho completo, en lugar de tarjetas en cuadrícula, en la página principal y en el panel del pasajero. Cada fila muestra la salida con la llegada aproximada, la ruta, la cooperativa y el bus, los asientos libres, el precio «Desde» con las tarifas y los botones; en tablet y celular se reorganiza sin desplazamiento horizontal (#98).
 
 ### Fixed
 
