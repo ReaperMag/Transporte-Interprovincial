@@ -26,6 +26,7 @@ from app.modules.trips.schemas import (
     RoutePathPoint,
     RoutePathSegment,
     TripFareOption,
+    TripBusDetails,
     TripRoutePath,
     TripSearchResult,
 )
@@ -388,6 +389,7 @@ def get_trip_route_path(
     trip_id: int,
     origin_city_id: int | None = None,
     destination_city_id: int | None = None,
+    public_view: bool = False,
 ) -> TripRoutePath | None:
     """
     Devuelve el recorrido de un viaje programado: origen, paradas y destino en orden.
@@ -423,7 +425,33 @@ def get_trip_route_path(
     ).first()
     if row is None:
         return None
-    _, route = row
+    trip, route = row
+
+    bus = db.get(Bus, trip.bus_id)
+    bus_details = None
+    if bus is not None:
+        bus_details = TripBusDetails(
+            busId=bus.id,
+            number=bus.number,
+            plate=bus.plate,
+            brand=bus.brand,
+            model=bus.model,
+            year=bus.year,
+            origin=bus.origin.value if bus.origin is not None else None,
+            passengerCapacity=bus.passenger_capacity,
+            floors=bus.floors,
+            chassisBrand=bus.chassis_brand,
+            chassisNumber=bus.chassis_number,
+            bodyBrand=bus.body_brand,
+            photoUrls=[
+                (
+                    f"/api/v1/trips/{trip.id}/bus/photos/{photo.id}"
+                    if not public_view
+                    else f"/api/v1/trips/public/{trip.id}/bus/photos/{photo.id}"
+                )
+                for photo in bus.photos
+            ],
+        )
 
     ordered = [(route.origin_city, "origin", 0, None)]
     ordered += [
@@ -477,4 +505,5 @@ def get_trip_route_path(
         durationMinutes=route.duration_minutes,
         points=points,
         segments=segments,
+        bus=bus_details,
     )

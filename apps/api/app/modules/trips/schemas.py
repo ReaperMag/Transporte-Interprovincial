@@ -68,9 +68,26 @@ class RoutePathSegment(BaseModel):
     inSegment: bool = True
 
 
+class TripBusDetails(BaseModel):
+    busId: int
+    number: str
+    plate: str
+    brand: str | None = None
+    model: str | None = None
+    year: int | None = None
+    origin: str | None = None
+    passengerCapacity: int | None = None
+    floors: int = 1
+    chassisBrand: str
+    chassisNumber: str | None = None
+    bodyBrand: str
+    photoUrls: list[str] = []
+
+
 class TripRoutePath(BaseModel):
     tripId: int
     routeId: int
     durationMinutes: int | None = None
     points: list[RoutePathPoint]
     segments: list[RoutePathSegment] = []
+    bus: TripBusDetails | None = None
