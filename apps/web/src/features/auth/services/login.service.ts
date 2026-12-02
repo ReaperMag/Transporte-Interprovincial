@@ -54,9 +54,15 @@ export async function loginAccount(credentials: LoginCredentials): Promise<Authe
 }
 
 export async function getCurrentAccount(): Promise<AuthenticatedAccount | null> {
-  const response = await fetch('/api/v1/auth/me', {
-    credentials: 'same-origin',
-  });
+  let response: Response;
+
+  try {
+    response = await fetch('/api/v1/auth/me', {
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new Error('No se pudo verificar la sesión.');
+  }
 
   if (response.status === 401) {
     return null;
@@ -64,6 +70,29 @@ export async function getCurrentAccount(): Promise<AuthenticatedAccount | null> 
 
   if (!response.ok) {
     throw new Error('No fue posible verificar la sesión.');
+  }
+
+  return (await response.json()) as AuthenticatedAccount;
+}
+
+export async function refreshAuthenticatedSession(): Promise<AuthenticatedAccount | null> {
+  let response: Response;
+
+  try {
+    response = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new Error('No se pudo conectar con el servidor.');
+  }
+
+  if (response.status === 401) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error('No fue posible renovar la sesión.');
   }
 
   return (await response.json()) as AuthenticatedAccount;
