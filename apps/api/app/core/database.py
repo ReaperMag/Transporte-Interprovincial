@@ -7,6 +7,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import API_ROOT, settings
+from app.core.schema_lock import schema_initialization_lock
 from app.shared.base_model import Base
 
 # Módulos que definen entidades. Al importarlos, sus tablas se registran en Base.metadata.
@@ -66,6 +67,13 @@ def import_models() -> None:
     for module in MODEL_MODULES:
         import_module(module)
 
+
+def create_schema_tables(db_engine: Engine = engine) -> None:
+    import_models()
+    with schema_initialization_lock(db_engine) as connection:
+        Base.metadata.create_all(bind=connection)
+
+
 def ensure_bus_catalog_columns(db_engine: Engine) -> None:
     """Issue #63: agrega referencias sin eliminar buses existentes."""
 
@@ -93,8 +101,7 @@ def ensure_bus_catalog_columns(db_engine: Engine) -> None:
 
 def init_db() -> None:
     """Crea las tablas que aún no existen y aplica cambios aditivos de esquema."""
-    import_models()
-    Base.metadata.create_all(bind=engine)
+    create_schema_tables(engine)
     # Issue #66: guardar la plantilla usada por cada viaje, independiente
     # de posibles cambios posteriores en el bus. Migración aditiva.
     trip_columns = {column["name"] for column in inspect(engine).get_columns("trips")}
@@ -275,6 +282,10 @@ def init_db() -> None:
                 "WHERE position IN ('driver', 'controller')"
             )
         )
+
+    from app.modules.trips.itinerary import ensure_trip_itinerary_schema
+
+    ensure_trip_itinerary_schema(engine)
 
 
 def reset_db() -> None:
