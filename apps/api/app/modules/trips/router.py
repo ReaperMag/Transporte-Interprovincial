@@ -37,6 +37,19 @@ def require_passenger(
     return account
 
 
+def ensure_valid_travel_date(travel_date: date | None) -> None:
+    """Responde 422 si la fecha pedida ya pasó o supera el límite de anticipación."""
+    if travel_date is None:
+        return
+    try:
+        service.validate_travel_date(travel_date)
+    except service.InvalidTravelDateError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(error),
+        ) from error
+
+
 @router.get("/public/cities", response_model=list[CityOption])
 def list_public_cities(db: Annotated[Session, Depends(get_db)]):
     return service.get_cities(db)
@@ -61,6 +74,7 @@ def search_public_trips(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="El origen y el destino deben ser diferentes.",
         )
+    ensure_valid_travel_date(travel_date)
     if travel_date is not None:
         start_date, end_date = travel_date, travel_date
     else:
@@ -125,6 +139,7 @@ def search_available_trips(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="La fecha final no puede ser anterior a la fecha inicial.",
         )
+    ensure_valid_travel_date(travel_date)
 
     return service.search_trips(
         db=db,

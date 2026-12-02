@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from app.modules.trips.service import ECUADOR_TIMEZONE
+from app.modules.trips.service import ECUADOR_TIMEZONE, MAX_SEARCH_DAYS_AHEAD
 from test_reservations import ORIGIN, login, passenger, reservation_payload, scenario  # noqa: F401
 
 
@@ -96,3 +96,27 @@ def test_public_search_returns_only_trips_of_the_requested_date(scenario):
     # El viaje del escenario sale mañana: no debe aparecer al pedir pasado mañana.
     assert found(ecuador_date(1)) == [data["trip_id"]]
     assert found(ecuador_date(2)) == []
+
+
+def test_search_rejects_past_dates_and_dates_beyond_the_limit(scenario):
+    client, _, _ = scenario
+
+    def public_status(travel_date: str) -> int:
+        return client.get(PUBLIC_SEARCH_URL, params={"travel_date": travel_date}).status_code
+
+    assert public_status(ecuador_date(-1)) == 422
+    assert public_status(ecuador_date(MAX_SEARCH_DAYS_AHEAD + 1)) == 422
+    assert public_status("2026-13-40") == 422
+    assert public_status(ecuador_date(0)) == 200
+    assert public_status(ecuador_date(MAX_SEARCH_DAYS_AHEAD)) == 200
+
+    login(client, "ana@example.com")
+    past = client.get(SEARCH_URL, params={"travel_date": ecuador_date(-1)})
+    assert past.status_code == 422
+    assert past.json()["detail"] == "No se pueden buscar viajes en fechas pasadas."
+    assert client.get(
+        SEARCH_URL, params={"travel_date": ecuador_date(MAX_SEARCH_DAYS_AHEAD + 1)}
+    ).status_code == 422
+    assert client.get(
+        SEARCH_URL, params={"travel_date": ecuador_date(MAX_SEARCH_DAYS_AHEAD)}
+    ).status_code == 200
