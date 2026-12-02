@@ -329,7 +329,7 @@ respuestas o registros de intentos. No se conecta a una pasarela bancaria.
 | Método | Ruta | Quién la usa | Operación |
 | --- | --- | --- | --- |
 | `GET` | `/advertising/daily-rate` | Público | Consultar la tarifa diaria |
-| `GET` | `/cooperatives/me/advertising/slots` | Administrador de cooperativa | Consultar el límite y espacios disponibles |
+| `GET` | `/cooperatives/me/advertising/slots` | Administrador de cooperativa | Consultar espacios asignados, ocupados y disponibles |
 | `GET` | `/cooperatives/me/advertising/eligible-routes` | Administrador de cooperativa | Consultar rutas elegibles |
 | `POST` | `/cooperatives/me/advertising` | Administrador de cooperativa | Crear una contratación y pago pendiente |
 | `POST` | `/cooperatives/me/advertising/{id}/simulate-payment` | Administrador de cooperativa | Validar una tarjeta de prueba y activar o rechazar el pago |
@@ -337,22 +337,22 @@ respuestas o registros de intentos. No se conecta a una pasarela bancaria.
 | `GET` | `/cooperatives/me/advertising/{id}` | Administrador de cooperativa | Consultar el estado de una contratación propia |
 | `GET` | `/advertising/active` | Público | Consultar publicidades vigentes para la página principal |
 | `POST` | `/admin/advertising/expire` | Administrador del sistema | Marcar publicidades vencidas; disponible para una tarea periódica |
-| `GET` | `/admin/advertising` | Administrador del sistema | Consultar y filtrar contrataciones, resumen e historial de pagos |
-| `PUT` | `/admin/advertising/slot-limit` | Administrador del sistema | Actualizar el límite global por cooperativa |
+| `GET` | `/admin/advertising` | Administrador del sistema | Consultar y filtrar contrataciones, asignaciones e historial de pagos |
+| `PUT` | `/admin/advertising/assignments/{cooperative_id}` | Administrador del sistema | Crear o modificar la asignación de una cooperativa |
 
 Las rutas protegidas se derivan de la cooperativa autenticada. El cuerpo de
 creación solo acepta `routeId`, `durationDays` y `paymentMethod`; la tarifa,
 el importe, las fechas y los estados se determinan en el servidor. La tarifa se
-configura mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`) y el límite
-inicial mediante `ADVERTISING_MAX_SLOTS_PER_COOPERATIVE` (por defecto `5`).
-Cada contratación ocupa un espacio mientras está pendiente o activa; no se
-acumulan espacios entre periodos. La aprobación inicia el periodo por el número
-exacto de días contratados. El límite se inicializa desde
-`ADVERTISING_MAX_SLOTS_PER_COOPERATIVE`
-cuando se crea la configuración persistente; después se cambia desde el panel
-administrativo. No se permite reducirlo por debajo del uso actual de una
-cooperativa. La interfaz de cooperativa está en `/cooperativa/publicidad` y el
-historial administrativo en `/admin/publicidad`.
+configura mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`). Cada
+cooperativa tiene una asignación independiente que solo modifica un
+administrador. Las asignaciones existentes se inicializan con el límite global
+anterior durante la migración; las nuevas cooperativas empiezan con cero espacios.
+Solo las publicidades activas, pagadas y dentro de su vigencia ocupan espacios.
+Reducir una asignación por debajo de la ocupación actual no cancela anuncios ni
+pagos, pero impide nuevas activaciones hasta que queden espacios disponibles. La
+aprobación del pago inicia el periodo por el número exacto de días contratados.
+La interfaz de cooperativa está en `/cooperativa/publicidad` y el historial
+administrativo en `/admin/publicidad`.
 
 ## Notificaciones
 
