@@ -31,8 +31,13 @@
 }
 
 .passenger-trip-seats__swatch--unavailable {
-  border-color: #d1d5db;
-  background: #e5e7eb;
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 4px, #cbd0d8 4px 8px);
+}
+
+.passenger-trip-seats__swatch--blocked {
+  border-style: dashed;
+  opacity: 0.5;
 }
 
 .passenger-trip-seats__login {
@@ -65,8 +70,8 @@
 }
 
 .public-seat-preview .passenger-trip-seats__swatch--unavailable {
-  border-color: #d1d5db;
-  background: #e5e7eb;
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 4px, #cbd0d8 4px 8px);
 }
 
 .public-seat-preview .bus-seat-map__seat {
@@ -82,9 +87,15 @@
 }
 
 .public-seat-preview .bus-seat-map__seat--unavailable {
-  border-color: #d1d5db;
-  background: #e5e7eb;
-  color: #6b7280;
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 6px, #cbd0d8 6px 12px);
+  color: #374151;
+}
+
+.public-seat-preview .bus-seat-map__seat--unavailable.bus-seat-map__seat--vip {
+  border-color: #a16207;
+  background: repeating-linear-gradient(135deg, #fef3c7 0 6px, #ecd9a0 6px 12px);
+  color: #78350f;
 }
 
 .passenger-trip-seats__payment-method {
