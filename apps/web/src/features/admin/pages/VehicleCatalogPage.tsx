@@ -451,7 +451,7 @@ export function VehicleCatalogPage() {
                     setFormError(null);
                   }}
                   maxLength={150}
-                  placeholder={activeKind === 'chassis' ? 'Ej. Hino' : 'Ej. Carrocerías Cepeda'}
+                  placeholder={activeKind === 'chassis' ? 'Ej. Hino' : 'Ej. Cepeda'}
                 />
               </label>
               {activeKind === 'chassis' && (
