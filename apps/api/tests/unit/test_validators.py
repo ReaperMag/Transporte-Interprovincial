@@ -60,7 +60,19 @@ def test_valid_phones(value):
     assert validate_phone(value) == value
 
 
-@pytest.mark.parametrize("value", ["099123456a", "teléfono", "12345", "(02) 234-5678", "+59399123456789012"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "099123456a",
+        "teléfono",
+        "12345",
+        "(02) 234-5678",
+        "+59399123456789012",
+        "0999",  # celular incompleto
+        "1234567",  # sin código de provincia
+        "0891234567",  # no empieza con 09
+    ],
+)
 def test_invalid_phones(value):
     with pytest.raises(ValueError):
         validate_phone(value)
