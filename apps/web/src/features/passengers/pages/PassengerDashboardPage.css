@@ -253,22 +253,137 @@
   margin: 0;
 }
 
-/* Resultados: hoy solo la lista; luego se sumará a la derecha el bloque del
-   viaje seleccionado con una columna más en esta cuadrícula. */
+/* Resultados: la lista de viajes y, a la derecha, el resumen del viaje elegido.
+   El área decide si caben las dos columnas según su propio ancho. */
+.passenger-trip-results-area {
+  container: trip-results / inline-size;
+}
+
 .passenger-trip-results {
-  /* La fila se adapta al ancho de este contenedor (portada o panel con menú lateral). */
-  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
-/* Lista de viajes: una fila de ancho completo por viaje */
+@container trip-results (min-width: 900px) {
+  .passenger-trip-results--with-summary {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .passenger-trip-results__summary {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* Lista de viajes: una fila de ancho completo por viaje. Cada fila se adapta al
+   ancho de la lista (más angosta cuando el resumen ocupa la derecha). */
 .passenger-dashboard__trip-list {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Resumen del viaje elegido */
+.passenger-trip-summary {
+  padding: 18px;
+  border: 1px solid #e0ddd7;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(20, 33, 43, 0.06);
+}
+
+.passenger-trip-summary--empty {
+  border-style: dashed;
+  background: #f9f8f5;
+  box-shadow: none;
+  color: #6a747d;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.passenger-trip-summary--empty p {
+  margin: 12px 0;
+}
+
+.passenger-trip-summary__eyebrow {
+  margin: 0 0 4px;
+  color: #0e5a6b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.passenger-trip-summary__route {
+  margin: 0 0 12px;
+  color: #14212b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.15rem;
+}
+
+.passenger-trip-summary__route span {
+  color: #9aa5b1;
+  font-size: 0.9rem;
+}
+
+.passenger-trip-summary__details {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed #e6e3dd;
+}
+
+.passenger-trip-summary__details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+
+.passenger-trip-summary__details dt {
+  color: #6a747d;
+}
+
+.passenger-trip-summary__details dd {
+  margin: 0;
+  color: #14212b;
+  font-weight: 600;
+  text-align: right;
+}
+
+.passenger-trip-summary__subtitle {
+  margin: 0 0 8px;
+  color: #14212b;
+  font-size: 0.85rem;
+}
+
+.passenger-trip-summary__fares {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passenger-trip-summary__fares li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.passenger-trip-summary__fares strong {
+  color: #0e5a6b;
+}
+
+.passenger-trip-summary__note {
+  margin: 8px 0 0;
+  color: #6a747d;
+  font-size: 0.74rem;
+  line-height: 1.4;
 }
 
 /* Fila de viaje. El área «main» lleva las columnas; debajo se podrá agregar
@@ -601,6 +716,31 @@
 
   .passenger-trip-row__actions {
     align-self: center;
+  }
+}
+
+/* Fila de viaje en anchos angostos (por ejemplo, junto al resumen en el panel con menú
+   lateral): tres columnas de datos y las acciones en una línea propia debajo */
+@container (max-width: 799px) {
+  .passenger-trip-row__main {
+    grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'schedule route company'
+      'schedule seats fares'
+      'actions actions actions';
+  }
+
+  .passenger-trip-row__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px dashed #e6e3dd;
+  }
+
+  .passenger-trip-row__actions .passenger-trip-row__button {
+    flex: 1 1 160px;
+    width: auto;
   }
 }
 
