@@ -572,6 +572,12 @@ export function PassengerTripSeatsPage() {
               <i className="passenger-trip-seats__swatch passenger-trip-seats__swatch--unavailable" />{' '}
               Ocupado
             </span>
+            {selectedSeatIds.size >= 10 && (
+              <span className="passenger-trip-seats__legend-item">
+                <i className="passenger-trip-seats__swatch passenger-trip-seats__swatch--blocked" />{' '}
+                No elegible (máximo alcanzado)
+              </span>
+            )}
           </div>
 
           <BusSeatMap
@@ -580,6 +586,9 @@ export function PassengerTripSeatsPage() {
             selectedSeatIds={selectedLayoutIds}
             unavailableSeatIds={unavailableLayoutIds}
             isSeatDisabled={() => submitting || Boolean(reservation) || selectedSeatIds.size >= 10}
+            disabledSeatTitle={
+              selectedSeatIds.size >= 10 ? 'Ya elegiste el máximo de 10 asientos' : undefined
+            }
             onFloorChange={setSelectedFloor}
             onToggleSeat={(seat) => handleSeatClick(Number(seat.id))}
           />
