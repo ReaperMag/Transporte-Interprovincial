@@ -103,6 +103,9 @@ def ensure_bus_catalog_columns(db_engine: Engine) -> None:
 def init_db() -> None:
     """Crea las tablas que aún no existen y aplica cambios aditivos de esquema."""
     create_schema_tables(engine)
+    from app.modules.advertising.schema import ensure_cooperative_advertising_assignments
+
+    ensure_cooperative_advertising_assignments(engine)
     # Issue #66: guardar la plantilla usada por cada viaje, independiente
     # de posibles cambios posteriores en el bus. Migración aditiva.
     trip_columns = {column["name"] for column in inspect(engine).get_columns("trips")}

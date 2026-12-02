@@ -6,13 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.core.csrf import validate_request_origin
 from app.core.database import get_db
+from app.core.dependencies import get_current_account
 from app.core.permissions import require_admin_access, require_cooperative_access
 from app.modules.accounts.models import Account
 from app.modules.advertising import service
 from app.modules.advertising.models import AdvertisementStatus
 from app.modules.advertising.schemas import (
+    AdvertisingAssignmentUpdate,
     AdvertisingAdminOverview,
-    AdvertisingSlotLimitUpdate,
     ActiveAdvertisementRead,
     AdvertisementCreate,
     AdvertisementRead,
@@ -129,6 +130,11 @@ def pay_advertisement(
             status_code=status.HTTP_409_CONFLICT,
             detail="La publicidad ya no admite pagos.",
         ) from exc
+    except service.AdvertisementLimitReachedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No hay espacios publicitarios disponibles para activar esta contratación.",
+        ) from exc
     except service.InvalidSimulatedPaymentError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -226,20 +232,27 @@ def read_admin_advertising(
 
 
 @router.put(
-    "/admin/advertising/slot-limit",
+    "/admin/advertising/assignments/{cooperative_id}",
     response_model=AdvertisingAdminOverview,
 )
-def update_advertising_slot_limit(
-    payload: AdvertisingSlotLimitUpdate,
+def update_cooperative_advertising_assignment(
+    cooperative_id: int,
+    payload: AdvertisingAssignmentUpdate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[Account, Depends(require_admin_access)],
+    account: Annotated[Account, Depends(get_current_account)],
+    _: Annotated[None, Depends(require_admin_access)],
     __: Annotated[None, Depends(validate_request_origin)],
 ) -> dict:
     try:
-        service.update_slot_limit(db, payload.max_slots)
-    except service.AdvertisingLimitBelowCurrentUsageError as exc:
+        service.update_cooperative_assignment(
+            db,
+            cooperative_id,
+            payload.assigned_slots,
+            account.id,
+        )
+    except service.CooperativeNotFoundError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="El límite no puede ser menor que las contrataciones vigentes de alguna cooperativa.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La cooperativa no existe.",
         ) from exc
     return service.admin_overview(db)

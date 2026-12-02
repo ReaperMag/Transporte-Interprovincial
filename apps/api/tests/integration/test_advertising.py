@@ -1,9 +1,11 @@
 import asyncio
+import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import delete, select
+from sqlalchemy import create_engine, delete, event, select, text
 from sqlalchemy.orm import Session
 
 from app import main
@@ -14,8 +16,10 @@ from app.modules.advertising import service
 from app.modules.advertising.models import (
     AdvertisementStatus,
     AdvertisingPaymentStatus,
+    CooperativeAdvertisingAssignment,
     RouteAdvertisement,
 )
+from app.modules.advertising.schema import ensure_cooperative_advertising_assignments
 from app.modules.buses.models import Bus, TemplateSeat
 from app.modules.cooperatives.models import Cooperative
 from app.modules.roles_permissions.seed import (
@@ -31,9 +35,26 @@ from test_reservations import ORIGIN, PASSWORD, scenario
 ADVERTISING_URL = "/api/v1/cooperatives/me/advertising"
 
 
-def create_cooperative_admin(engine, cooperative_id: int, email: str) -> None:
+def create_cooperative_admin(
+    engine,
+    cooperative_id: int,
+    email: str,
+    assigned_slots: int = 5,
+) -> None:
     with Session(engine) as db:
         role = ensure_default_roles(db)[COOPERATIVE_ADMIN_ROLE]
+        assignment = db.scalar(
+            select(CooperativeAdvertisingAssignment).where(
+                CooperativeAdvertisingAssignment.cooperative_id == cooperative_id
+            )
+        )
+        if assignment is None:
+            db.add(
+                CooperativeAdvertisingAssignment(
+                    cooperative_id=cooperative_id,
+                    assigned_slots=assigned_slots,
+                )
+            )
         db.add(
             Account(
                 email=email,
@@ -282,22 +303,27 @@ def test_duplicate_route_is_rejected(scenario):
     assert duplicate.status_code == 409
 
 
-def test_cooperative_slot_limit_rejects_another_route(scenario, monkeypatch):
+def test_cooperative_slot_limit_rejects_another_route(scenario):
     client, engine, data = scenario
     cooperative_id = cooperative_id_for_route(engine, data["route_id"])
     second_route_id = create_second_eligible_route(engine, data["route_id"])
-    create_cooperative_admin(engine, cooperative_id, "limite@example.com")
-    monkeypatch.setattr(settings, "advertising_max_slots_per_cooperative", 1)
+    create_cooperative_admin(
+        engine,
+        cooperative_id,
+        "limite@example.com",
+        assigned_slots=1,
+    )
     login(client, "limite@example.com")
 
     first = create_advertisement(client, data["route_id"])
+    assert first.status_code == 201, first.text
+    assert pay_advertisement(client, first.json()["id"]).status_code == 200
     second = create_advertisement(client, second_route_id)
     slots = client.get(f"{ADVERTISING_URL}/slots")
 
-    assert first.status_code == 201, first.text
     assert second.status_code == 409
     assert slots.json() == {
-        "maxSlots": 1,
+        "assignedSlots": 1,
         "occupiedSlots": 1,
         "availableSlots": 0,
     }
@@ -311,7 +337,12 @@ def test_cooperative_cannot_read_another_cooperatives_advertisement(scenario):
             select(Cooperative.id).where(Cooperative.name == "Cooperativa Costa")
         )
     create_cooperative_admin(engine, first_cooperative_id, "duena@example.com")
-    create_cooperative_admin(engine, second_cooperative_id, "ajena@example.com")
+    create_cooperative_admin(
+        engine,
+        second_cooperative_id,
+        "ajena@example.com",
+        assigned_slots=3,
+    )
     login(client, "duena@example.com")
     created = create_advertisement(client, data["route_id"])
     assert created.status_code == 201, created.text
@@ -321,6 +352,9 @@ def test_cooperative_cannot_read_another_cooperatives_advertisement(scenario):
 
     assert client.get(f"{ADVERTISING_URL}/{advertisement_id}").status_code == 404
     assert client.get(ADVERTISING_URL).json() == []
+    assert client.get(
+        f"{ADVERTISING_URL}/slots?cooperative_id={first_cooperative_id}"
+    ).json()["assignedSlots"] == 3
     assert create_advertisement(client, data["route_id"]).status_code == 409
     assert pay_advertisement(client, advertisement_id).status_code == 404
 
@@ -412,6 +446,7 @@ def test_invalid_simulated_payment_is_recorded_without_exposing_card_data(scenar
         item["id"] != created.json()["id"]
         for item in client.get("/api/v1/advertising/active").json()
     )
+    assert client.get(f"{ADVERTISING_URL}/slots").json()["occupiedSlots"] == 0
 
 
 def test_cooperative_can_retry_a_rejected_payment_and_history_is_preserved(scenario):
@@ -443,8 +478,8 @@ def test_advertising_administration_is_restricted_to_admins(scenario):
 
     overview = client.get("/api/v1/admin/advertising")
     update = client.put(
-        "/api/v1/admin/advertising/slot-limit",
-        json={"maxSlots": 10},
+        f"/api/v1/admin/advertising/assignments/{cooperative_id}",
+        json={"assignedSlots": 10},
         headers=ORIGIN,
     )
 
@@ -452,7 +487,7 @@ def test_advertising_administration_is_restricted_to_admins(scenario):
     assert update.status_code == 403
 
 
-def test_admin_can_filter_advertising_history_and_safely_change_global_limit(scenario):
+def test_admin_can_filter_history_and_adjust_a_cooperative_assignment(scenario):
     client, engine, data = scenario
     cooperative_id = cooperative_id_for_route(engine, data["route_id"])
     second_route_id = create_second_eligible_route(engine, data["route_id"])
@@ -479,25 +514,114 @@ def test_admin_can_filter_advertising_history_and_safely_change_global_limit(sce
     assert data_out["items"][0]["paymentHistory"][0]["status"] == "approved"
     assert data_out["summary"]["activeAdvertisements"] == 1
     assert data_out["summary"]["approvedPayments"] == 1
-    assert data_out["maxSlotsPerCooperative"] == 5
+    assignment = next(
+        item
+        for item in data_out["assignments"]
+        if item["cooperativeId"] == cooperative_id
+    )
+    assert assignment["assignedSlots"] == 5
+    assert assignment["occupiedSlots"] == 1
 
     reduced = client.put(
-        "/api/v1/admin/advertising/slot-limit",
-        json={"maxSlots": 1},
+        f"/api/v1/admin/advertising/assignments/{cooperative_id}",
+        json={"assignedSlots": 0},
         headers=ORIGIN,
     )
 
-    assert reduced.status_code == 409
-    unchanged = client.get("/api/v1/admin/advertising")
-    assert unchanged.json()["maxSlotsPerCooperative"] == 5
+    assert reduced.status_code == 200, reduced.text
+    reduced_assignment = next(
+        item
+        for item in reduced.json()["assignments"]
+        if item["cooperativeId"] == cooperative_id
+    )
+    assert reduced_assignment["assignedSlots"] == 0
+    assert reduced_assignment["occupiedSlots"] == 1
+    assert reduced_assignment["availableSlots"] == 0
+    assert reduced_assignment["updatedByEmail"] == "publicidad-admin@example.com"
+    preserved_ad = next(
+        item
+        for item in reduced.json()["items"]
+        if item["id"] == first.json()["id"]
+    )
+    assert preserved_ad["status"] == "active"
+    assert preserved_ad["payment"]["status"] == "approved"
 
     updated = client.put(
-        "/api/v1/admin/advertising/slot-limit",
-        json={"maxSlots": 3},
+        f"/api/v1/admin/advertising/assignments/{cooperative_id}",
+        json={"assignedSlots": 3},
         headers=ORIGIN,
     )
     assert updated.status_code == 200, updated.text
-    assert updated.json()["maxSlotsPerCooperative"] == 3
+    updated_assignment = next(
+        item
+        for item in updated.json()["assignments"]
+        if item["cooperativeId"] == cooperative_id
+    )
+    assert updated_assignment["assignedSlots"] == 3
+
+
+def test_admin_assigns_independent_limits_and_cooperative_sees_own_only(scenario):
+    client, engine, data = scenario
+    first_cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    with Session(engine) as db:
+        second_cooperative_id = db.scalar(
+            select(Cooperative.id).where(Cooperative.name == "Cooperativa Costa")
+        )
+    create_cooperative_admin(engine, first_cooperative_id, "asignada-a@example.com")
+    create_cooperative_admin(engine, second_cooperative_id, "asignada-b@example.com")
+    create_super_admin(engine)
+    login(client, "publicidad-admin@example.com")
+
+    first_update = client.put(
+        f"/api/v1/admin/advertising/assignments/{first_cooperative_id}",
+        json={"assignedSlots": 5},
+        headers=ORIGIN,
+    )
+    second_update = client.put(
+        f"/api/v1/admin/advertising/assignments/{second_cooperative_id}",
+        json={"assignedSlots": 3},
+        headers=ORIGIN,
+    )
+
+    assert first_update.status_code == 200, first_update.text
+    assert second_update.status_code == 200, second_update.text
+    assignments = {
+        item["cooperativeId"]: item["assignedSlots"]
+        for item in second_update.json()["assignments"]
+    }
+    assert assignments[first_cooperative_id] == 5
+    assert assignments[second_cooperative_id] == 3
+
+    login(client, "asignada-a@example.com")
+    own_slots = client.get(f"{ADVERTISING_URL}/slots")
+    assert own_slots.json()["assignedSlots"] == 5
+    login(client, "asignada-b@example.com")
+    other_slots = client.get(
+        f"{ADVERTISING_URL}/slots?cooperative_id={first_cooperative_id}"
+    )
+    assert other_slots.json()["assignedSlots"] == 3
+
+
+def test_admin_rejects_negative_or_fractional_assignment(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "asignacion-invalida@example.com")
+    create_super_admin(engine)
+    login(client, "publicidad-admin@example.com")
+
+    negative = client.put(
+        f"/api/v1/admin/advertising/assignments/{cooperative_id}",
+        json={"assignedSlots": -1},
+        headers=ORIGIN,
+    )
+    fractional = client.put(
+        f"/api/v1/admin/advertising/assignments/{cooperative_id}",
+        json={"assignedSlots": 1.5},
+        headers=ORIGIN,
+    )
+
+    assert negative.status_code == 422
+    assert fractional.status_code == 422
 
 
 def test_rejected_payment_does_not_activate_advertisement(scenario):
@@ -560,6 +684,7 @@ def test_expired_advertisements_are_not_public_and_can_be_expired_by_admin(scena
         )
     login(client, "expiracion@example.com")
     assert client.get(ADVERTISING_URL).json()[0]["status"] == "expired"
+    assert client.get(f"{ADVERTISING_URL}/slots").json()["occupiedSlots"] == 0
     login(client, "publicidad-admin@example.com")
     admin_items = client.get("/api/v1/admin/advertising").json()["items"]
     assert any(item["id"] == created.json()["id"] for item in admin_items)
@@ -677,3 +802,122 @@ def test_advertisements_expire_individually_and_remain_in_history(scenario):
     statuses = {item["id"]: item["status"] for item in history}
     assert statuses[short_ad.json()["id"]] == "expired"
     assert statuses[long_ad.json()["id"]] == "active"
+
+
+def test_simultaneous_payments_cannot_exceed_assignment(scenario, tmp_path):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    second_route_id = create_second_eligible_route(engine, data["route_id"])
+    create_cooperative_admin(
+        engine,
+        cooperative_id,
+        "pago-concurrente@example.com",
+        assigned_slots=1,
+    )
+    login(client, "pago-concurrente@example.com")
+    first = create_advertisement(client, data["route_id"])
+    second = create_advertisement(client, second_route_id)
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+
+    database_path = tmp_path / "advertising-concurrency.sqlite"
+    source_connection = engine.raw_connection()
+    destination_connection = sqlite3.connect(str(database_path), timeout=30)
+    try:
+        source_connection.driver_connection.backup(destination_connection)
+    finally:
+        destination_connection.close()
+        source_connection.close()
+
+    concurrent_engine = create_engine(
+        f"sqlite+pysqlite:///{database_path.as_posix()}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+
+    @event.listens_for(concurrent_engine, "connect")
+    def enable_foreign_keys(connection, _):
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    barrier = threading.Barrier(2)
+
+    def approve(advertisement_id: int) -> str:
+        barrier.wait()
+        with Session(concurrent_engine) as db:
+            try:
+                service.process_simulated_payment(
+                    db,
+                    cooperative_id,
+                    advertisement_id,
+                    "5555555555554444",
+                    "2099-12",
+                    "123",
+                )
+            except service.AdvertisementLimitReachedError:
+                return "sin_espacios"
+            return "aprobado"
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(
+                executor.map(
+                    approve,
+                    (first.json()["id"], second.json()["id"]),
+                )
+            )
+
+        assert sorted(results) == ["aprobado", "sin_espacios"]
+        with Session(concurrent_engine) as db:
+            advertisements = db.scalars(
+                select(RouteAdvertisement).where(
+                    RouteAdvertisement.cooperative_id == cooperative_id
+                )
+            ).all()
+            assert sum(
+                item.status == AdvertisementStatus.ACTIVE for item in advertisements
+            ) == 1
+            assert service.slot_limit(db, cooperative_id) == {
+                "assigned_slots": 1,
+                "occupied_slots": 1,
+                "available_slots": 0,
+            }
+    finally:
+        concurrent_engine.dispose()
+
+
+def test_legacy_global_limit_is_migrated_to_independent_assignments(scenario):
+    _, engine, _ = scenario
+    with Session(engine) as db:
+        db.execute(
+            text(
+                "CREATE TABLE advertising_configuration "
+                "(id INTEGER PRIMARY KEY, max_slots_per_cooperative INTEGER NOT NULL)"
+            )
+        )
+        db.execute(
+            text(
+                "INSERT INTO advertising_configuration "
+                "(id, max_slots_per_cooperative) VALUES (1, 4)"
+            )
+        )
+        db.execute(delete(CooperativeAdvertisingAssignment))
+        db.commit()
+
+    ensure_cooperative_advertising_assignments(engine)
+
+    with Session(engine) as db:
+        assignments = db.scalars(
+            select(CooperativeAdvertisingAssignment)
+        ).all()
+        assert len(assignments) == 2
+        assert {item.assigned_slots for item in assignments} == {4}
+        assignments[0].assigned_slots = 2
+        db.commit()
+
+    ensure_cooperative_advertising_assignments(engine)
+
+    with Session(engine) as db:
+        assert sorted(
+            db.scalars(select(CooperativeAdvertisingAssignment.assigned_slots)).all()
+        ) == [2, 4]

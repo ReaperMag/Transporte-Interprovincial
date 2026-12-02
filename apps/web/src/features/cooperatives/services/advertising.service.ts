@@ -4,7 +4,7 @@ export interface AdvertisingRate {
 }
 
 export interface AdvertisingSlots {
-  maxSlots: number;
+  assignedSlots: number;
   occupiedSlots: number;
   availableSlots: number;
 }
