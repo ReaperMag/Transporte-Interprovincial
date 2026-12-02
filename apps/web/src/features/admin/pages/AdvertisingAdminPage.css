@@ -1,0 +1,320 @@
+.advertising-admin {
+  display: grid;
+  gap: 18px;
+  color: #172436;
+}
+
+.advertising-admin__heading h1 {
+  margin: 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.8rem, 3vw, 2.55rem);
+  letter-spacing: -0.045em;
+}
+
+.advertising-admin__eyebrow {
+  margin: 0 0 5px;
+  color: #0e5a6b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.advertising-admin__heading p:last-child {
+  margin: 6px 0 0;
+  color: #657184;
+  font-size: 0.86rem;
+}
+
+.advertising-admin__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.advertising-admin__metrics article {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e3e7ed;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 7px 22px rgb(18 34 57 / 5%);
+}
+
+.advertising-admin__metrics span {
+  color: #647184;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.advertising-admin__metrics strong {
+  color: #172436;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.advertising-admin__limit,
+.advertising-admin__history {
+  padding: clamp(17px, 2.4vw, 24px);
+  border: 1px solid #e3e7ed;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(18 34 57 / 5%);
+}
+
+.advertising-admin__limit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.advertising-admin__limit h2,
+.advertising-admin__section-heading h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.advertising-admin__limit p,
+.advertising-admin__section-heading p {
+  margin: 5px 0 0;
+  color: #667387;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.advertising-admin__limit form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.advertising-admin__limit label {
+  color: #526077;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.advertising-admin__limit input,
+.advertising-admin__filters input,
+.advertising-admin__filters select {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #ccd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #172436;
+  font: inherit;
+  font-size: 0.77rem;
+}
+
+.advertising-admin__limit input {
+  width: 82px;
+}
+
+.advertising-admin__limit button,
+.advertising-admin__filter-actions button {
+  min-height: 39px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #0e5a6b;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.advertising-admin__limit button:disabled,
+.advertising-admin__filter-actions button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.advertising-admin__section-heading {
+  margin-bottom: 16px;
+}
+
+.advertising-admin__filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(110px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 17px;
+  padding: 14px;
+  border-radius: 11px;
+  background: #f5f7f8;
+}
+
+.advertising-admin__filters label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: #526077;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.advertising-admin__filter-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.advertising-admin__filter-actions .advertising-admin__secondary-button {
+  border: 1px solid #cbd4db;
+  background: #fff;
+  color: #344256;
+}
+
+.advertising-admin__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e3e7ed;
+  border-radius: 10px;
+}
+
+.advertising-admin__table-wrap table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: collapse;
+  font-size: 0.73rem;
+  text-align: left;
+}
+
+.advertising-admin__table-wrap th {
+  padding: 12px 11px;
+  background: #f5f7f8;
+  color: #56647a;
+  font-size: 0.67rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.advertising-admin__table-wrap td {
+  padding: 12px 11px;
+  border-top: 1px solid #edf0f2;
+  color: #3d4b5e;
+  vertical-align: top;
+}
+
+.advertising-admin__table-wrap td > strong,
+.advertising-admin__table-wrap td > span {
+  display: block;
+}
+
+.advertising-admin__table-wrap td > strong {
+  color: #182638;
+  font-size: 0.75rem;
+}
+
+.advertising-admin__table-wrap td > span:not(.advertising-admin__badge),
+.advertising-admin__table-wrap li span {
+  margin-top: 4px;
+  color: #768294;
+  font-size: 0.66rem;
+}
+
+.advertising-admin__table-wrap ul {
+  display: grid;
+  gap: 6px;
+  min-width: 125px;
+  margin: 0;
+  padding-left: 15px;
+}
+
+.advertising-admin__table-wrap li {
+  padding-left: 1px;
+}
+
+.advertising-admin__table-wrap li span {
+  display: block;
+}
+
+.advertising-admin__badge {
+  width: fit-content;
+  margin: 0 0 5px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #eef1f3;
+  color: #526077;
+  font-size: 0.63rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.advertising-admin__badge--active,
+.advertising-admin__badge--approved {
+  background: #e6f4eb;
+  color: #18764b;
+}
+
+.advertising-admin__badge--expired,
+.advertising-admin__badge--rejected {
+  background: #f8e9e9;
+  color: #a52e38;
+}
+
+.advertising-admin__empty,
+.advertising-admin__message {
+  margin: 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f5f7f8;
+  color: #647184;
+  font-size: 0.81rem;
+}
+
+.advertising-admin__message {
+  background: #e7f4ed;
+  color: #236746;
+}
+
+.advertising-admin__message--error {
+  background: #f9e9e9;
+  color: #a52e38;
+}
+
+@media (max-width: 1000px) {
+  .advertising-admin__filters {
+    grid-template-columns: repeat(3, minmax(110px, 1fr));
+  }
+
+  .advertising-admin__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .advertising-admin__limit {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .advertising-admin__limit form {
+    width: 100%;
+  }
+
+  .advertising-admin__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .advertising-admin__filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .advertising-admin__metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .advertising-admin__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

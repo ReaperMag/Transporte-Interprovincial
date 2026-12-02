@@ -1,7 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from app.modules.advertising.models import (
     AdvertisementStatus,
@@ -29,6 +30,23 @@ class AdvertisementCreate(AdvertisingSchema):
     payment_method: AdvertisingPaymentMethod
 
 
+class SimulatedCardPayment(AdvertisingSchema):
+    card_number: SecretStr = Field(repr=False)
+    expiry_date: SecretStr = Field(repr=False)
+    security_code: SecretStr = Field(repr=False)
+
+    @model_validator(mode="before")
+    @classmethod
+    def mask_payment_fields(cls, values: Any) -> Any:
+        if not isinstance(values, dict):
+            return values
+        masked = dict(values)
+        for field in ("card_number", "expiry_date", "security_code"):
+            if field in masked and not isinstance(masked[field], SecretStr):
+                masked[field] = SecretStr(str(masked[field]))
+        return masked
+
+
 class AdvertisingDailyRate(AdvertisingSchema):
     daily_rate: Decimal
     currency: str = "USD"
@@ -38,6 +56,10 @@ class AdvertisingSlotLimit(AdvertisingSchema):
     max_slots: int
     occupied_slots: int
     available_slots: int
+
+
+class AdvertisingSlotLimitUpdate(AdvertisingSchema):
+    max_slots: int = Field(strict=True, gt=0)
 
 
 class EligibleAdvertisingRoute(AdvertisingSchema):
@@ -76,6 +98,7 @@ class AdvertisementRead(AdvertisingSchema):
     expires_at: datetime | None
     status: AdvertisementStatus
     payment: AdvertisingPaymentRead
+    payment_history: list[AdvertisingPaymentRead] = Field(default_factory=list)
 
 
 class ActiveAdvertisementRead(AdvertisingSchema):
@@ -91,3 +114,39 @@ class ActiveAdvertisementRead(AdvertisingSchema):
 
 class ExpiredAdvertisementsRead(AdvertisingSchema):
     expired_count: int
+
+
+class AdvertisingAdminItem(AdvertisingSchema):
+    id: int
+    cooperative_id: int
+    cooperative_name: str
+    route_id: int
+    route: AdvertisingRouteSummary
+    duration_days: int
+    daily_rate: Decimal
+    total_amount: Decimal
+    created_at: datetime
+    starts_at: datetime | None
+    expires_at: datetime | None
+    status: AdvertisementStatus
+    payment: AdvertisingPaymentRead
+    payment_history: list[AdvertisingPaymentRead] = Field(default_factory=list)
+
+
+class AdvertisingAdminSummary(AdvertisingSchema):
+    active_advertisements: int
+    expired_advertisements: int
+    approved_payments: int
+    rejected_payments: int
+
+
+class AdvertisingCooperativeOption(AdvertisingSchema):
+    id: int
+    name: str
+
+
+class AdvertisingAdminOverview(AdvertisingSchema):
+    items: list[AdvertisingAdminItem]
+    summary: AdvertisingAdminSummary
+    max_slots_per_cooperative: int
+    cooperatives: list[AdvertisingCooperativeOption]

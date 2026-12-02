@@ -10,6 +10,7 @@ import './AdminLayout.css';
 const sections: readonly SidebarSection[] = [
   { to: '/admin/panel', label: 'Panel de resumen', icon: 'home' },
   { to: '/admin/cooperativas', label: 'Cooperativas', icon: 'groups' },
+  { to: '/admin/publicidad', label: 'Publicidad', icon: 'ticket' },
   { to: '/admin/chasis-carrocerias', label: 'Chasis y carrocerías', icon: 'bus' },
   { to: '/admin/provincias-cantones', label: 'Catálogo geográfico', icon: 'map' },
 ];
@@ -22,6 +23,7 @@ export function AdminLayout() {
   const isDashboard = location.pathname === '/admin/panel';
   const isGeographicCatalog = location.pathname === '/admin/provincias-cantones';
   const isVehicleCatalog = location.pathname === '/admin/chasis-carrocerias';
+  const isAdvertising = location.pathname === '/admin/publicidad';
 
   const handleLogout = async () => {
     setLogoutError(null);
@@ -58,6 +60,8 @@ export function AdminLayout() {
                   ? 'Chasis y carrocerías'
                   : isGeographicCatalog
                     ? 'Catálogo geográfico'
+                    : isAdvertising
+                      ? 'Publicidad y pagos'
                     : 'Gestión de cooperativas'}
             </strong>
           </div>
