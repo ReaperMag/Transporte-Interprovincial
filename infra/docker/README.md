@@ -29,16 +29,16 @@ falta configurar otra dirección.
 ## Versión de las imágenes
 
 Las imágenes se etiquetan con la versión del sistema, por ejemplo
-`transporte-interprovincial-api:1.2.0`. Para construir otra versión:
+`transporte-interprovincial-api:1.2.2`. Para construir otra versión:
 
 ```bash
-APP_VERSION=1.2.0 docker compose -f infra/docker/docker-compose.yml up --build -d
+APP_VERSION=1.2.2 docker compose -f infra/docker/docker-compose.yml up --build -d
 ```
 
 En PowerShell:
 
 ```powershell
-$env:APP_VERSION="1.2.0"; docker compose -f infra/docker/docker-compose.yml up --build -d
+$env:APP_VERSION="1.2.2"; docker compose -f infra/docker/docker-compose.yml up --build -d
 ```
 
 ## Datos
