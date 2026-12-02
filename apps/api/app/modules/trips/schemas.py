@@ -58,8 +58,19 @@ class RoutePathPoint(BaseModel):
     inSegment: bool = True
 
 
+class RoutePathSegment(BaseModel):
+    fromCityId: int
+    toCityId: int
+    # Pares [latitud, longitud] del trazo entre los dos puntos.
+    path: list[tuple[float, float]]
+    # True si sigue la carretera; False si es una línea recta de respaldo.
+    isRoad: bool
+    inSegment: bool = True
+
+
 class TripRoutePath(BaseModel):
     tripId: int
     routeId: int
     durationMinutes: int | None = None
     points: list[RoutePathPoint]
+    segments: list[RoutePathSegment] = []
