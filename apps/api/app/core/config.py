@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # Si no se configura se usa frontend_origin.
     public_app_url: str | None = None
 
+    # Servicio de rutas (formato OSRM) para trazar el recorrido de un viaje por carretera.
+    # Déjalo vacío para desactivarlo: el mapa usará líneas rectas entre las paradas.
+    road_routing_url: str | None = "https://router.project-osrm.org"
+    road_routing_timeout_seconds: float = Field(default=5, gt=0)
+
     # Archivos subidos (comprobantes y documentos). La carpeta es relativa a apps/api.
     uploads_dir: str = "uploads"
     max_upload_size_mb: int = Field(default=5, gt=0)

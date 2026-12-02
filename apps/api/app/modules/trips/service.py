@@ -12,6 +12,7 @@ from app.modules.reservations.models import (
     ReservationStatus,
 )
 from app.modules.routes.ecuador_coordinates import find_coordinates
+from app.modules.routes.road_geometry import get_road_paths
 from app.modules.routes.models import City, Fare, Route, RouteStop
 from app.modules.schedules.models import (
     Frequency,
@@ -23,6 +24,7 @@ from app.modules.trips.models import Trip, TripStatus
 from app.modules.trips.schemas import (
     CityOption,
     RoutePathPoint,
+    RoutePathSegment,
     TripFareOption,
     TripRoutePath,
     TripSearchResult,
@@ -451,9 +453,28 @@ def get_trip_route_path(
                 inSegment=(start <= position <= end) if has_segment else True,
             )
         )
+
+    # Tramos entre puntos consecutivos que tienen coordenadas, por carretera si se puede.
+    located = [point for point in points if point.latitude is not None]
+    pairs = [
+        ((a.latitude, a.longitude), (b.latitude, b.longitude))
+        for a, b in zip(located, located[1:])
+    ]
+    road_paths = get_road_paths(db, pairs) if pairs else []
+    segments = [
+        RoutePathSegment(
+            fromCityId=a.cityId,
+            toCityId=b.cityId,
+            path=road_path or list(pair),
+            isRoad=road_path is not None,
+            inSegment=a.inSegment and b.inSegment,
+        )
+        for (a, b), pair, road_path in zip(zip(located, located[1:]), pairs, road_paths)
+    ]
     return TripRoutePath(
         tripId=trip_id,
         routeId=route.id,
         durationMinutes=route.duration_minutes,
         points=points,
+        segments=segments,
     )
