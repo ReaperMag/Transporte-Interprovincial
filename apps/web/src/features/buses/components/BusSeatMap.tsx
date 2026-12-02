@@ -12,6 +12,8 @@ interface BusSeatMapProps {
   unavailableSeatIds?: ReadonlySet<string>;
   /** Bloquea los asientos libres, por ejemplo al llegar al máximo. */
   isSeatDisabled?: (seat: TemplateSeat) => boolean;
+  /** Explica por qué se bloquearon los asientos libres (se ve al pasar el cursor). */
+  disabledSeatTitle?: string;
   readOnly?: boolean;
 }
 
@@ -23,6 +25,7 @@ export function BusSeatMap({
   onToggleSeat,
   unavailableSeatIds,
   isSeatDisabled,
+  disabledSeatTitle,
   readOnly = false,
 }: BusSeatMapProps) {
   const floorSeats = template.seats.filter((seat) => seat.floor === selectedFloor);
@@ -72,12 +75,14 @@ export function BusSeatMap({
             const isSelected = selectedSeatIds.has(seat.id);
             const isUnavailable = unavailableSeatIds?.has(seat.id) ?? false;
             const isDisabled = isUnavailable || (!isSelected && (isSeatDisabled?.(seat) ?? false));
+            const isBlocked = !readOnly && isDisabled && !isUnavailable;
             const seatClasses = [
               'bus-seat-map__seat',
               readOnly ? 'bus-seat-map__seat--readonly' : '',
               seat.seatType === 'vip' ? 'bus-seat-map__seat--vip' : '',
               isSelected ? 'bus-seat-map__seat--selected' : '',
               isUnavailable ? 'bus-seat-map__seat--unavailable' : '',
+              isBlocked ? 'bus-seat-map__seat--blocked' : '',
             ]
               .filter(Boolean)
               .join(' ');
@@ -88,7 +93,11 @@ export function BusSeatMap({
             const content = (
               <>
                 <span className="bus-seat-map__seat-number">{seat.number}</span>
-                {seat.seatType === 'vip' && <span className="bus-seat-map__vip-label">VIP</span>}
+                {isUnavailable ? (
+                  <span className="bus-seat-map__status-label">Ocupado</span>
+                ) : (
+                  seat.seatType === 'vip' && <span className="bus-seat-map__vip-label">VIP</span>
+                )}
               </>
             );
             if (readOnly) {
@@ -115,6 +124,7 @@ export function BusSeatMap({
                 }}
                 aria-label={label}
                 aria-pressed={isSelected}
+                title={isBlocked ? disabledSeatTitle : undefined}
                 disabled={isDisabled}
                 onClick={() => onToggleSeat(seat)}
               >
