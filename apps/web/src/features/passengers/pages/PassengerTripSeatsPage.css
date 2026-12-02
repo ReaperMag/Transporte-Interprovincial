@@ -59,6 +59,40 @@
   color: #0e5a6b;
 }
 
+.passenger-trip-seats__profile-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.passenger-trip-seats__use-profile {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #0e5a6b;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0e5a6b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-seats__use-profile:hover:not(:disabled) {
+  background: #eef5f6;
+}
+
+.passenger-trip-seats__use-profile:disabled {
+  border-color: #c5cdd1;
+  color: #7d8790;
+  cursor: not-allowed;
+}
+
+.passenger-trip-seats__profile-hint {
+  font-size: 0.8rem;
+  color: #5c6770;
+}
+
 .public-seat-preview .passenger-trip-seats__swatch {
   border-color: #bfdbfe;
   background: #dbeafe;
