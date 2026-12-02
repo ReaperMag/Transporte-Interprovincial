@@ -125,6 +125,21 @@ export interface TripRoutePath {
   durationMinutes: number | null;
   points: RoutePathPoint[];
   segments: RoutePathSegment[];
+  bus?: {
+    busId: number;
+    number: string;
+    plate: string;
+    brand: string | null;
+    model: string | null;
+    year: number | null;
+    origin: string | null;
+    passengerCapacity: number | null;
+    floors: number;
+    chassisBrand: string;
+    chassisNumber: string | null;
+    bodyBrand: string;
+    photoUrls: string[];
+  } | null;
 }
 
 /** Recorrido de un viaje (origen, paradas y destino) para dibujarlo en el mapa. */
