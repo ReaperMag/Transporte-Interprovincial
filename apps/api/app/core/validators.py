@@ -27,7 +27,7 @@ def _strip(value: object) -> object:
 def validate_cedula(value: str) -> str:
     """Valida una cédula ecuatoriana de persona natural con su dígito verificador."""
     if not re.fullmatch(r"\d{10}", value):
-        raise ValueError("La cédula debe tener exactamente 10 números.")
+        raise ValueError("La cédula ecuatoriana debe tener exactamente 10 números.")
 
     province = int(value[:2])
     third_digit = int(value[2])
