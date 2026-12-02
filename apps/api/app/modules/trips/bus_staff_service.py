@@ -31,6 +31,7 @@ from app.modules.trips.bus_staff_schemas import (
     BusStaffTripSummary,
     BusStaffTripStop,
     TicketValidationResult,
+    TripStopRead,
     TripProblemCreate,
     TripProblemRead,
 )
@@ -172,6 +173,7 @@ def build_passenger(db: Session, ticket: Ticket) -> BusStaffPassenger:
 
 def build_trip_detail(db: Session, trip: Trip) -> BusStaffTripDetail:
     summary = build_trip_summary(db, trip)
+    route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
     passengers = sorted(
         (build_passenger(db, ticket) for ticket in list_trip_tickets(db, trip)),
         key=lambda passenger: passenger.seatNumber,
@@ -397,10 +399,35 @@ INVALID_TICKET_MESSAGES = {
 }
 
 
+def ensure_scanning_available(trip: Trip) -> None:
+    if trip.status not in (TripStatus.BOARDING, TripStatus.IN_PROGRESS):
+        raise BusStaffTripConflictError(
+            "Los boletos solo se validan durante el abordaje o en una parada activa."
+        )
+
+
 def ensure_boarding(trip: Trip) -> None:
     if trip.status != TripStatus.BOARDING:
+        raise BusStaffTripConflictError("El abordaje de este viaje no está activo.")
+
+
+def ensure_ticket_is_for_current_stop(db: Session, trip: Trip, ticket: Ticket) -> None:
+    snapshot_trip_stops(db, trip)
+    db.flush()
+    stops = list(
+        db.scalars(
+            select(TripStop)
+            .where(TripStop.trip_id == trip.id)
+            .order_by(TripStop.stop_order)
+        ).all()
+    )
+    route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
+    city_order = get_route_city_order(route)
+    arrived_stops = [stop for stop in stops if stop.arrival_at is not None]
+    current_city_id = arrived_stops[-1].city_id if arrived_stops else city_order[0]
+    if ticket.origin_city_id != current_city_id:
         raise BusStaffTripConflictError(
-            "Los boletos solo se validan mientras el viaje está en abordaje."
+            "Este boleto corresponde a otra parada del recorrido."
         )
 
 
@@ -418,7 +445,7 @@ def validate_ticket(
     vez. Si tiene descuento, primero se revisa el documento de la persona.
     """
     trip = get_staff_trip(db, staff, trip_id)
-    ensure_boarding(trip)
+    ensure_scanning_available(trip)
 
     ticket = db.scalar(select(Ticket).where(Ticket.code == code.strip()))
     if ticket is None:
@@ -426,6 +453,8 @@ def validate_ticket(
 
     if ticket.trip_id != trip.id:
         raise BusStaffTripConflictError("El boleto es de otro viaje.")
+
+    ensure_ticket_is_for_current_stop(db, trip, ticket)
 
     if ticket.status != TicketStatus.ISSUED:
         raise BusStaffTripConflictError(INVALID_TICKET_MESSAGES[ticket.status])
@@ -457,11 +486,12 @@ CATEGORY_LABELS = {
 def get_ticket_to_verify(db: Session, staff: Staff, trip_id: int, ticket_id: int) -> Ticket:
     """Boleto con descuento del viaje, todavía sin validar, durante el abordaje."""
     trip = get_staff_trip(db, staff, trip_id)
-    ensure_boarding(trip)
+    ensure_scanning_available(trip)
 
     ticket = db.get(Ticket, ticket_id)
     if ticket is None or ticket.trip_id != trip.id:
         raise BusStaffTicketNotFoundError("Boleto no encontrado en este viaje.")
+    ensure_ticket_is_for_current_stop(db, trip, ticket)
     if ticket.status != TicketStatus.ISSUED:
         raise BusStaffTripConflictError(INVALID_TICKET_MESSAGES[ticket.status])
     if ticket.passenger_category == PassengerCategory.REGULAR:
@@ -531,9 +561,12 @@ def start_trip(db: Session, staff: Staff, trip_id: int) -> Trip:
     trip = get_staff_trip(db, staff, trip_id)
     ensure_boarding(trip)
 
+    route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
+    origin_city_id = get_route_city_order(route)[0]
     for ticket in db.scalars(
         select(Ticket).where(
             Ticket.trip_id == trip.id,
+            Ticket.origin_city_id == origin_city_id,
             Ticket.status.in_((TicketStatus.ISSUED, TicketStatus.REJECTED)),
         )
     ).all():
@@ -542,10 +575,33 @@ def start_trip(db: Session, staff: Staff, trip_id: int) -> Trip:
     trip.status = TripStatus.IN_PROGRESS
     trip.started_at = now_local()
     trip.started_by_id = staff.id
+    snapshot_trip_stops(db, trip)
 
     db.commit()
     db.refresh(trip)
     return trip
+
+
+def move_to_next_stop(db: Session, staff: Staff, trip_id: int) -> Trip:
+    """Compatibilidad con clientes anteriores: registra la siguiente parada."""
+    trip = get_staff_trip(db, staff, trip_id)
+    snapshot_trip_stops(db, trip)
+    db.flush()
+    next_stop = db.scalar(
+        select(TripStop)
+        .where(TripStop.trip_id == trip.id, TripStop.arrival_at.is_(None))
+        .order_by(TripStop.stop_order)
+    )
+    if next_stop is None:
+        raise BusStaffTripConflictError(
+            "El bus ya se encuentra en el destino final."
+        )
+    return register_next_stop_arrival(
+        db,
+        staff,
+        trip_id,
+        next_stop.stop_order,
+    )
 
 
 def finish_trip(db: Session, staff: Staff, trip_id: int) -> Trip:

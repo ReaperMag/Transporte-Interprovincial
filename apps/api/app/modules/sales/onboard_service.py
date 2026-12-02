@@ -24,6 +24,7 @@ from app.modules.sales.onboard_schemas import (
     OnboardSaleOptions,
     OnboardSaleRead,
     OnboardSalesSummary,
+    OnboardBusTemplate,
     OnboardSeat,
     OnboardStop,
 )
@@ -112,11 +113,22 @@ def get_onboard_sale_options(
         ],
         originCityId=origin_id,
         destinationCityId=destination_id,
+        template=OnboardBusTemplate(
+            id=template.id,
+            name=template.name,
+            floors=template.floors,
+            hasBathroom=template.has_bathroom,
+            rows=template.rows,
+            columns=template.columns,
+        ),
         seats=[
             OnboardSeat(
                 seatId=seat.id,
                 seatNumber=seat.number,
                 seatType=seat.seat_type,
+                floor=seat.floor,
+                row=seat.row,
+                column=seat.column,
                 isFree=seat.id not in occupied,
                 suggestedPrice=suggested_price(db, trip, origin_id, destination_id, seat),
             )
