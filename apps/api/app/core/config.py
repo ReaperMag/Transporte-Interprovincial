@@ -22,7 +22,12 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./transporte.db"
     database_echo: bool = False
-    advertising_daily_rate: Decimal = Field(default=Decimal("2.00"), gt=0)
+    advertising_daily_rate: Decimal = Field(
+        default=Decimal("2.00"),
+        gt=0,
+        max_digits=10,
+        decimal_places=2,
+    )
     advertising_max_slots_per_cooperative: int = Field(default=5, gt=0)
     admin_email: EmailStr | None = None
     admin_password: SecretStr | None = None
