@@ -1,18 +1,23 @@
 import 'leaflet/dist/leaflet.css';
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip } from 'react-leaflet';
+import type { RoutePathSegment } from '../services/trip.service';
 import type { MappablePoint } from './tripFormat';
 
 const ROUTE_COLOR = '#0e5a6b';
 const MUTED_COLOR = '#9aa5ab';
 
-/** Mapa con el recorrido del viaje unido en línea recta entre sus puntos. */
-export default function TripRouteMap({ points }: { points: MappablePoint[] }) {
-  const positions = points.map((point) => [point.latitude, point.longitude] as [number, number]);
-  const segments = points.slice(1).map((point, index) => ({
-    key: `${points[index].cityId}-${point.cityId}`,
-    positions: [positions[index], positions[index + 1]],
-    active: points[index].inSegment && point.inSegment,
-  }));
+/** Mapa con el recorrido del viaje: trazo por carretera entre sus puntos. */
+export default function TripRouteMap({
+  points,
+  segments,
+}: {
+  points: MappablePoint[];
+  segments: RoutePathSegment[];
+}) {
+  const positions = [
+    ...points.map((point) => [point.latitude, point.longitude] as [number, number]),
+    ...segments.flatMap((segment) => segment.path),
+  ];
 
   return (
     <MapContainer
@@ -28,12 +33,12 @@ export default function TripRouteMap({ points }: { points: MappablePoint[] }) {
       />
       {segments.map((segment) => (
         <Polyline
-          key={segment.key}
-          positions={segment.positions}
+          key={`${segment.fromCityId}-${segment.toCityId}`}
+          positions={segment.path}
           pathOptions={{
-            color: segment.active ? ROUTE_COLOR : MUTED_COLOR,
+            color: segment.inSegment ? ROUTE_COLOR : MUTED_COLOR,
             weight: 4,
-            dashArray: segment.active ? undefined : '6 8',
+            dashArray: segment.inSegment ? undefined : '6 8',
           }}
         />
       ))}
