@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { TripSearchResult } from '../services/trip.service';
 import { ReserveTripLink } from './ReserveTripLink';
+import { TripRouteDetails } from './TripRouteDetails';
 import {
   formatDuration,
   formatPrice,
@@ -16,8 +18,8 @@ import {
  * Un viaje de los resultados de búsqueda, en una fila horizontal de ancho completo.
  *
  * La fila es una cuadrícula con el área «main» (las columnas de datos y acciones).
- * Queda preparada para sumar debajo un área «details» (el «ver más» con los datos
- * del bus) sin cambiar el resto de la fila.
+ * Debajo lleva el área «details», que se abre con «Ver más» y muestra el mapa del
+ * recorrido y sus paradas.
  */
 interface TripRowProps {
   trip: TripSearchResult;
@@ -36,6 +38,8 @@ export function TripRow({ trip, isPublic, isSelected = false, onSelect }: TripRo
   const lowestFare = getLowestFare(trip.fares);
   const seatsQuery = `origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
   const seatSelectionPath = getSeatSelectionPath(trip);
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = `trip-details-${trip.tripId}`;
 
   return (
     <article
@@ -172,8 +176,23 @@ export function TripRow({ trip, isPublic, isSelected = false, onSelect }: TripRo
               {isPublic && <ReserveTripLink seatSelectionPath={seatSelectionPath} />}
             </>
           )}
+          <button
+            type="button"
+            className="passenger-trip-row__button passenger-trip-row__button--secondary"
+            aria-expanded={showDetails}
+            aria-controls={detailsId}
+            onClick={() => setShowDetails((value) => !value)}
+          >
+            {showDetails ? 'Ver menos' : 'Ver más'}
+          </button>
         </div>
       </div>
+
+      {showDetails && (
+        <div className="passenger-trip-row__details passenger-trip-details" id={detailsId}>
+          <TripRouteDetails tripId={trip.tripId} isPublic={isPublic} />
+        </div>
+      )}
     </article>
   );
 }
