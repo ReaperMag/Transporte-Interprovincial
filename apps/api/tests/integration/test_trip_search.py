@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.modules.trips.service import ECUADOR_TIMEZONE
 from test_reservations import ORIGIN, login, passenger, reservation_payload, scenario  # noqa: F401
 
@@ -76,3 +78,27 @@ def test_origin_and_destination_must_be_different(scenario):
     )
 
     assert response.status_code == 422
+
+
+PUBLIC_SEARCH_URL = "/api/v1/trips/public/search"
+
+
+def ecuador_date(days_from_today: int) -> str:
+    return (datetime.now(ECUADOR_TIMEZONE) + timedelta(days=days_from_today)).date().isoformat()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="La búsqueda pública ignora travel_date y siempre devuelve los próximos 7 días.",
+)
+def test_public_search_returns_only_trips_of_the_requested_date(scenario):
+    client, _, data = scenario
+
+    def found(travel_date: str) -> list[int]:
+        response = client.get(PUBLIC_SEARCH_URL, params={"travel_date": travel_date})
+        assert response.status_code == 200, response.text
+        return [trip["tripId"] for trip in response.json()]
+
+    # El viaje del escenario sale mañana: no debe aparecer al pedir pasado mañana.
+    assert found(ecuador_date(1)) == [data["trip_id"]]
+    assert found(ecuador_date(2)) == []
