@@ -934,7 +934,9 @@ def build_reservation_read(
         tripId=reservation.trip_id,
         status=reservation.status,
         originCityId=first_seat.origin_city_id,
+        originCityName=db.get(City, first_seat.origin_city_id).name,
         destinationCityId=first_seat.destination_city_id,
+        destinationCityName=db.get(City, first_seat.destination_city_id).name,
         departureAt=trip.departure_at,
         expiresAt=reservation.expires_at,
         total=(
