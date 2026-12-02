@@ -256,6 +256,8 @@
 /* Resultados: hoy solo la lista; luego se sumará a la derecha el bloque del
    viaje seleccionado con una columna más en esta cuadrícula. */
 .passenger-trip-results {
+  /* La fila se adapta al ancho de este contenedor (portada o panel con menú lateral). */
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
@@ -301,6 +303,7 @@
   grid-template-columns:
     minmax(96px, 0.8fr) minmax(170px, 1.4fr) minmax(140px, 1.1fr) minmax(110px, 0.8fr)
     minmax(150px, 1.1fr) minmax(170px, 1fr);
+  grid-template-areas: 'schedule route company seats fares actions';
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
@@ -317,6 +320,30 @@
   color: #14212b;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
+}
+
+.passenger-trip-row__schedule {
+  grid-area: schedule;
+}
+
+.passenger-trip-row__route {
+  grid-area: route;
+}
+
+.passenger-trip-row__company {
+  grid-area: company;
+}
+
+.passenger-trip-row__seats {
+  grid-area: seats;
+}
+
+.passenger-trip-row__fares {
+  grid-area: fares;
+}
+
+.passenger-trip-row__actions {
+  grid-area: actions;
 }
 
 .passenger-trip-row__label {
@@ -528,6 +555,54 @@
   border-radius: 8px;
   font-size: 0.85rem;
   margin-bottom: 16px;
+}
+
+/* Fila de viaje en anchos medianos: dos líneas de datos y las acciones a la derecha */
+@container (max-width: 959px) {
+  .passenger-trip-row__main {
+    grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1fr) 210px;
+    grid-template-areas:
+      'schedule route company actions'
+      'schedule seats fares actions';
+    align-items: start;
+    row-gap: 12px;
+  }
+
+  .passenger-trip-row__actions {
+    align-self: center;
+  }
+}
+
+/* Fila de viaje en celular: hora y precio arriba, luego ruta, cooperativa, asientos y botones */
+@container (max-width: 599px) {
+  .passenger-trip-row__main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'schedule fares'
+      'route route'
+      'company seats'
+      'actions actions';
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .passenger-trip-row__fares {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .passenger-trip-row__fare-tags {
+    justify-content: flex-end;
+  }
+
+  .passenger-trip-row__route {
+    padding-top: 10px;
+    border-top: 1px dashed #e6e3dd;
+  }
+
+  .passenger-trip-row__actions {
+    padding-top: 4px;
+  }
 }
 
 @media (max-width: 640px) {
