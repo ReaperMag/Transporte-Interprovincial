@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BoardingAlert } from '../components/BoardingAlert';
 import { OnboardSalePanel } from '../components/OnboardSalePanel';
@@ -24,8 +24,7 @@ import '../../oficinista/pages/OficinistaOperationsPage.css';
 import './PersonalBusPages.css';
 
 type ScanResult =
-  | { kind: 'boarded'; passenger: TripPassenger }
-  | { kind: 'check'; passenger: TripPassenger }
+  | { kind: 'boarded' | 'check'; passenger: TripPassenger; message: string }
   | { kind: 'rejected'; passenger: TripPassenger }
   | { kind: 'error'; message: string };
 
@@ -38,6 +37,7 @@ export function PersonalBusTripPage() {
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [manualCode, setManualCode] = useState('');
@@ -66,8 +66,20 @@ export function PersonalBusTripPage() {
     setTrip(await getMyTrip(tripId));
   }, [tripId]);
 
-  const runAction = async (action: () => Promise<TripDetail>) => {
+  const beginBusy = useCallback(() => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
+    return true;
+  }, []);
+
+  const endBusy = useCallback(() => {
+    busyRef.current = false;
+    setBusy(false);
+  }, []);
+
+  const runAction = async (action: () => Promise<TripDetail>) => {
+    if (!beginBusy()) return;
     setError(null);
     setNotice(null);
     try {
@@ -76,28 +88,37 @@ export function PersonalBusTripPage() {
     } catch (actionError) {
       setError(errorMessage(actionError, 'No fue posible completar la acción.'));
     } finally {
-      setBusy(false);
+      endBusy();
       setConfirmingFinish(false);
     }
   };
 
   const handleCode = useCallback(
     async (code: string) => {
-      setBusy(true);
+      if (!beginBusy()) return;
+      setScanResult(null);
+      setError(null);
       try {
         const result = await validateTicket(tripId, code);
         setScanResult({
           kind: result.result === 'boarded' ? 'boarded' : 'check',
           passenger: result.passenger,
+          message: result.message,
         });
-        await refresh();
+        try {
+          await refresh();
+        } catch (refreshError) {
+          setError(
+            errorMessage(refreshError, 'El boleto se validó, pero no se pudo actualizar la lista.'),
+          );
+        }
       } catch (scanError) {
         setScanResult({ kind: 'error', message: errorMessage(scanError, 'Boleto no válido.') });
       } finally {
-        setBusy(false);
+        endBusy();
       }
     },
-    [tripId, refresh],
+    [tripId, refresh, beginBusy, endBusy],
   );
 
   const handleManualCode = (event: FormEvent<HTMLFormElement>) => {
@@ -109,20 +130,35 @@ export function PersonalBusTripPage() {
   };
 
   const handleCategory = async (passenger: TripPassenger, accepted: boolean) => {
-    setBusy(true);
+    if (!beginBusy()) return;
+    setError(null);
     try {
       const updated = accepted
         ? await confirmCategory(tripId, passenger.ticketId)
         : await rejectCategory(tripId, passenger.ticketId);
-      setScanResult({ kind: accepted ? 'boarded' : 'rejected', passenger: updated });
-      await refresh();
+      setScanResult(
+        accepted
+          ? {
+              kind: 'boarded',
+              passenger: updated,
+              message: 'Categoría confirmada. Boleto válido.',
+            }
+          : { kind: 'rejected', passenger: updated },
+      );
+      try {
+        await refresh();
+      } catch (refreshError) {
+        setError(
+          errorMessage(refreshError, 'La categoría se procesó, pero no se pudo actualizar la lista.'),
+        );
+      }
     } catch (categoryError) {
       setScanResult({
         kind: 'error',
         message: errorMessage(categoryError, 'No fue posible registrar la verificación.'),
       });
     } finally {
-      setBusy(false);
+      endBusy();
     }
   };
 
@@ -212,7 +248,7 @@ export function PersonalBusTripPage() {
             <ScanResultBox result={scanResult} busy={busy} onCategory={handleCategory} />
           )}
 
-          <QrScanner onCode={(code) => void handleCode(code)} enabled={!busy} />
+          <QrScanner onCode={handleCode} enabled={!busy && scanResult?.kind !== 'check'} />
 
           <form className="personal-bus__manual" onSubmit={handleManualCode}>
             <label htmlFor="manual-code">Código del boleto</label>
@@ -223,8 +259,13 @@ export function PersonalBusTripPage() {
                 onChange={(event) => setManualCode(event.target.value)}
                 placeholder="Escribe el código si la cámara no lo lee"
                 autoComplete="off"
+                disabled={busy || scanResult?.kind === 'check'}
               />
-              <button type="submit" className="oficinista-operations__button" disabled={busy}>
+              <button
+                type="submit"
+                className="oficinista-operations__button"
+                disabled={busy || scanResult?.kind === 'check'}
+              >
                 Validar
               </button>
             </div>
@@ -234,7 +275,7 @@ export function PersonalBusTripPage() {
             <button
               type="button"
               className="oficinista-operations__button"
-              disabled={busy}
+              disabled={busy || scanResult?.kind === 'check'}
               onClick={() => void runAction(() => startTrip(trip.id))}
             >
               Iniciar viaje
@@ -246,7 +287,7 @@ export function PersonalBusTripPage() {
       {trip.status === 'boarding' && trip.boardingStartedAt && (
         <BoardingAlert
           boardingStartedAt={trip.boardingStartedAt}
-          busy={busy}
+          busy={busy || scanResult?.kind === 'check'}
           onStartTrip={() => void runAction(() => startTrip(trip.id))}
           onReportProblem={() => {
             setShowProblemForm(true);
@@ -413,6 +454,8 @@ function ScanResultBox({ result, busy, onCategory }: ScanResultBoxProps) {
         <strong>Verifica la cédula o el carné</strong>
         <p>{summary}</p>
         <p>Categoría: {CATEGORY_LABELS[passenger.passengerCategory]}</p>
+        <p>Documento: {passenger.passengerIdNumber}</p>
+        <p>{result.message}</p>
         <div className="oficinista-operations__actions">
           <button
             type="button"
@@ -449,6 +492,7 @@ function ScanResultBox({ result, busy, onCategory }: ScanResultBoxProps) {
     <div className="personal-bus__result personal-bus__result--ok" role="status">
       <strong>Boleto válido</strong>
       <p>{summary}</p>
+      <p>{result.message}</p>
     </div>
   );
 }
