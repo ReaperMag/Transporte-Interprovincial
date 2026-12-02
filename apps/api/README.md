@@ -315,6 +315,35 @@ Reglas principales:
 - **Datos de pago:** son de demostración y se configuran en `apps/api/.env`.
   No corresponden a una cuenta real.
 
+## Publicidad de rutas
+
+Las rutas viven bajo `/api/v1`. Cada contratación cubre una ruta de una
+cooperativa. Solo se ofrecen rutas
+activas con viajes futuros que tengan asientos disponibles. La creación calcula
+el importe en el backend, guarda la tarifa diaria aplicada y crea un pago
+pendiente; la publicidad empieza cuando el flujo de pagos aprueba ese pago.
+No se reciben ni almacenan números de tarjeta o códigos de seguridad.
+
+| Método | Ruta | Quién la usa | Operación |
+| --- | --- | --- | --- |
+| `GET` | `/advertising/daily-rate` | Público | Consultar la tarifa diaria |
+| `GET` | `/cooperatives/me/advertising/slots` | Administrador de cooperativa | Consultar el límite y espacios disponibles |
+| `GET` | `/cooperatives/me/advertising/eligible-routes` | Administrador de cooperativa | Consultar rutas elegibles |
+| `POST` | `/cooperatives/me/advertising` | Administrador de cooperativa | Crear una contratación y pago pendiente |
+| `GET` | `/cooperatives/me/advertising` | Administrador de cooperativa | Consultar sus contrataciones |
+| `GET` | `/cooperatives/me/advertising/{id}` | Administrador de cooperativa | Consultar el estado de una contratación propia |
+| `GET` | `/advertising/active` | Público | Consultar publicidades vigentes para la página principal |
+| `POST` | `/admin/advertising/expire` | Administrador del sistema | Marcar publicidades vencidas; disponible para una tarea periódica |
+
+Las rutas protegidas se derivan de la cooperativa autenticada. El cuerpo de
+creación solo acepta `routeId`, `durationDays` y `paymentMethod`; la tarifa,
+el importe, las fechas y los estados se determinan en el servidor. La tarifa y
+el límite se configuran mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`)
+y `ADVERTISING_MAX_SLOTS_PER_COOPERATIVE` (por defecto `5`). Cada contratación
+ocupa un espacio mientras está pendiente o activa; no se acumulan espacios entre
+periodos. La aprobación inicia el periodo por el número exacto de días
+contratados.
+
 ## Notificaciones
 
 Cada cambio en una reserva, un pago o los boletos registra un aviso para el

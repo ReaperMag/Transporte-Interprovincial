@@ -1,0 +1,392 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.security import hash_password
+from app.modules.accounts.models import Account, AccountType
+from app.modules.advertising import service
+from app.modules.advertising.models import (
+    AdvertisementStatus,
+    AdvertisingPaymentStatus,
+    RouteAdvertisement,
+)
+from app.modules.buses.models import Bus, TemplateSeat
+from app.modules.cooperatives.models import Cooperative
+from app.modules.roles_permissions.seed import (
+    COOPERATIVE_ADMIN_ROLE,
+    ensure_default_roles,
+)
+from app.modules.routes.models import Route
+from app.modules.schedules.models import Frequency
+from app.modules.trips.models import Trip
+from test_reservations import ORIGIN, PASSWORD, scenario
+
+
+ADVERTISING_URL = "/api/v1/cooperatives/me/advertising"
+
+
+def create_cooperative_admin(engine, cooperative_id: int, email: str) -> None:
+    with Session(engine) as db:
+        role = ensure_default_roles(db)[COOPERATIVE_ADMIN_ROLE]
+        db.add(
+            Account(
+                email=email,
+                password_hash=hash_password(PASSWORD),
+                account_type=AccountType.COOPERATIVE,
+                cooperative_id=cooperative_id,
+                role_id=role.id,
+            )
+        )
+        db.commit()
+
+
+def create_super_admin(engine) -> None:
+    with Session(engine) as db:
+        db.add(
+            Account(
+                email="publicidad-admin@example.com",
+                password_hash=hash_password(PASSWORD),
+                account_type=AccountType.SUPER_ADMIN,
+            )
+        )
+        db.commit()
+
+
+def login(client, email: str) -> None:
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": PASSWORD},
+        headers=ORIGIN,
+    )
+    assert response.status_code == 200, response.text
+
+
+def cooperative_id_for_route(engine, route_id: int) -> int:
+    with Session(engine) as db:
+        return db.scalar(select(Route.cooperative_id).where(Route.id == route_id))
+
+
+def create_advertisement(client, route_id: int, duration_days: int = 3):
+    return client.post(
+        ADVERTISING_URL,
+        json={
+            "routeId": route_id,
+            "durationDays": duration_days,
+            "paymentMethod": "transfer",
+        },
+        headers=ORIGIN,
+    )
+
+
+def create_second_eligible_route(engine, route_id: int) -> int:
+    with Session(engine) as db:
+        original_route = db.get(Route, route_id)
+        original_frequency = db.scalar(
+            select(Frequency).where(Frequency.route_id == route_id)
+        )
+        original_trip = db.scalar(
+            select(Trip)
+            .join(Frequency, Trip.frequency_id == Frequency.id)
+            .where(Frequency.route_id == route_id)
+        )
+        route = Route(
+            cooperative_id=original_route.cooperative_id,
+            origin_city_id=original_route.origin_city_id,
+            destination_city_id=original_route.destination_city_id,
+            route_type=original_route.route_type,
+            duration_minutes=original_route.duration_minutes,
+            bus_group_id=original_route.bus_group_id,
+        )
+        db.add(route)
+        db.flush()
+        frequency = Frequency(
+            cooperative_id=original_frequency.cooperative_id,
+            route_id=route.id,
+            bus_group_id=original_frequency.bus_group_id,
+            departure_time=original_frequency.departure_time,
+            resolution_number="ANT-AD-002",
+        )
+        db.add(frequency)
+        db.flush()
+        db.add(
+            Trip(
+                cooperative_id=original_trip.cooperative_id,
+                frequency_id=frequency.id,
+                bus_id=original_trip.bus_id,
+                template_id=original_trip.template_id,
+                departure_at=original_trip.departure_at + timedelta(days=2),
+            )
+        )
+        db.commit()
+        return route.id
+
+
+def test_advertisement_calculates_total_and_registers_pending_payment(
+    scenario,
+    monkeypatch,
+):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "publicidad-a@example.com")
+    login(client, "publicidad-a@example.com")
+
+    rate = client.get("/api/v1/advertising/daily-rate")
+    assert rate.status_code == 200
+    assert Decimal(rate.json()["dailyRate"]) == Decimal("2.00")
+
+    eligible = client.get(f"{ADVERTISING_URL}/eligible-routes")
+    assert eligible.status_code == 200
+    assert [route["id"] for route in eligible.json()] == [data["route_id"]]
+
+    response = create_advertisement(client, data["route_id"], duration_days=5)
+
+    assert response.status_code == 201, response.text
+    advertisement = response.json()
+    assert advertisement["status"] == "pending"
+    assert advertisement["dailyRate"] == "2.00"
+    assert advertisement["totalAmount"] == "10.00"
+    assert advertisement["startsAt"] is None
+    assert advertisement["expiresAt"] is None
+    assert advertisement["payment"]["amount"] == "10.00"
+    assert advertisement["payment"]["status"] == "pending"
+    assert advertisement["payment"]["attemptedAt"] is not None
+    monkeypatch.setattr(settings, "advertising_daily_rate", Decimal("9.00"))
+    assert client.get(f"{ADVERTISING_URL}/{advertisement['id']}").json()[
+        "dailyRate"
+    ] == "2.00"
+    assert [item["id"] for item in client.get(ADVERTISING_URL).json()] == [
+        advertisement["id"]
+    ]
+    assert client.get(
+        f"{ADVERTISING_URL}/eligible-routes"
+    ).json() == []
+
+
+def test_advertisement_requires_a_positive_integer_duration(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "duracion@example.com")
+    login(client, "duracion@example.com")
+
+    response = create_advertisement(client, data["route_id"], duration_days=0)
+
+    assert response.status_code == 422
+
+
+def test_advertisement_rejects_client_supplied_price_dates_and_status(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "datos-cliente@example.com")
+    login(client, "datos-cliente@example.com")
+
+    response = client.post(
+        ADVERTISING_URL,
+        json={
+            "routeId": data["route_id"],
+            "durationDays": 3,
+            "paymentMethod": "transfer",
+            "dailyRate": "0.01",
+            "totalAmount": "0.01",
+            "startsAt": "2026-01-01T00:00:00Z",
+            "status": "active",
+        },
+        headers=ORIGIN,
+    )
+
+    assert response.status_code == 422
+    assert client.get(ADVERTISING_URL).json() == []
+
+
+def test_inactive_route_cannot_be_advertised(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "inactiva@example.com")
+    with Session(engine) as db:
+        route = db.get(Route, data["route_id"])
+        route.is_active = False
+        db.commit()
+    login(client, "inactiva@example.com")
+
+    response = create_advertisement(client, data["route_id"])
+
+    assert response.status_code == 409
+
+
+def test_route_without_upcoming_trips_cannot_be_advertised(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "sin-viajes@example.com")
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        trip.departure_at = datetime.now(timezone.utc) - timedelta(days=1)
+        db.commit()
+    login(client, "sin-viajes@example.com")
+
+    response = create_advertisement(client, data["route_id"])
+
+    assert response.status_code == 409
+
+
+def test_route_with_no_available_seats_cannot_be_advertised(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "sin-asientos@example.com")
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        bus = db.get(Bus, trip.bus_id)
+        db.execute(
+            delete(TemplateSeat).where(TemplateSeat.template_id == bus.template_id)
+        )
+        db.commit()
+    login(client, "sin-asientos@example.com")
+
+    response = create_advertisement(client, data["route_id"])
+
+    assert response.status_code == 409
+
+
+def test_duplicate_route_is_rejected(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "duplicada@example.com")
+    login(client, "duplicada@example.com")
+
+    first = create_advertisement(client, data["route_id"])
+    duplicate = create_advertisement(client, data["route_id"])
+
+    assert first.status_code == 201, first.text
+    assert duplicate.status_code == 409
+
+
+def test_cooperative_slot_limit_rejects_another_route(scenario, monkeypatch):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    second_route_id = create_second_eligible_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "limite@example.com")
+    monkeypatch.setattr(settings, "advertising_max_slots_per_cooperative", 1)
+    login(client, "limite@example.com")
+
+    first = create_advertisement(client, data["route_id"])
+    second = create_advertisement(client, second_route_id)
+    slots = client.get(f"{ADVERTISING_URL}/slots")
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 409
+    assert slots.json() == {
+        "maxSlots": 1,
+        "occupiedSlots": 1,
+        "availableSlots": 0,
+    }
+
+
+def test_cooperative_cannot_read_another_cooperatives_advertisement(scenario):
+    client, engine, data = scenario
+    first_cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    with Session(engine) as db:
+        second_cooperative_id = db.scalar(
+            select(Cooperative.id).where(Cooperative.name == "Cooperativa Costa")
+        )
+    create_cooperative_admin(engine, first_cooperative_id, "duena@example.com")
+    create_cooperative_admin(engine, second_cooperative_id, "ajena@example.com")
+    login(client, "duena@example.com")
+    created = create_advertisement(client, data["route_id"])
+    assert created.status_code == 201, created.text
+    advertisement_id = created.json()["id"]
+
+    login(client, "ajena@example.com")
+
+    assert client.get(f"{ADVERTISING_URL}/{advertisement_id}").status_code == 404
+    assert client.get(ADVERTISING_URL).json() == []
+    assert create_advertisement(client, data["route_id"]).status_code == 409
+
+
+def test_approval_sets_start_and_expiration_from_approval_time(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "aprobacion@example.com")
+    login(client, "aprobacion@example.com")
+    created = create_advertisement(client, data["route_id"], duration_days=4)
+    assert created.status_code == 201, created.text
+
+    approved_at = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        advertisement = service.approve_advertisement_payment(
+            db,
+            cooperative_id,
+            created.json()["id"],
+            approved_at=approved_at,
+        )
+
+    start = advertisement["starts_at"]
+    expiration = advertisement["expires_at"]
+    payment_approval = advertisement["payment"]["approved_at"]
+    assert advertisement["status"] == "active"
+    assert start == approved_at
+    assert payment_approval == approved_at
+    assert expiration - start == timedelta(days=4)
+    assert created.json()["id"] in {
+        item["id"] for item in client.get("/api/v1/advertising/active").json()
+    }
+
+
+def test_rejected_payment_does_not_activate_advertisement(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "rechazo@example.com")
+    login(client, "rechazo@example.com")
+    created = create_advertisement(client, data["route_id"])
+    assert created.status_code == 201, created.text
+
+    with Session(engine) as db:
+        rejected = service.reject_advertisement_payment(
+            db,
+            cooperative_id,
+            created.json()["id"],
+        )
+
+    assert rejected["status"] == AdvertisementStatus.PENDING.value
+    assert rejected["payment"]["status"] == AdvertisingPaymentStatus.REJECTED.value
+    assert all(
+        item["id"] != created.json()["id"]
+        for item in client.get("/api/v1/advertising/active").json()
+    )
+
+
+def test_expired_advertisements_are_not_public_and_can_be_expired_by_admin(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "expiracion@example.com")
+    login(client, "expiracion@example.com")
+    created = create_advertisement(client, data["route_id"], duration_days=1)
+    assert created.status_code == 201, created.text
+    with Session(engine) as db:
+        advertisement = db.get(RouteAdvertisement, created.json()["id"])
+        advertisement.status = AdvertisementStatus.ACTIVE
+        advertisement.starts_at = datetime.now(timezone.utc) - timedelta(days=2)
+        advertisement.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        advertisement.payment.status = AdvertisingPaymentStatus.APPROVED
+        advertisement.payment.approved_at = advertisement.starts_at
+        db.commit()
+
+    assert client.post(
+        "/api/v1/admin/advertising/expire",
+        headers=ORIGIN,
+    ).status_code == 403
+
+    create_super_admin(engine)
+    login(client, "publicidad-admin@example.com")
+    expired = client.post("/api/v1/admin/advertising/expire", headers=ORIGIN)
+
+    assert expired.status_code == 200, expired.text
+    assert expired.json()["expiredCount"] == 1
+    assert all(
+        item["id"] != created.json()["id"]
+        for item in client.get("/api/v1/advertising/active").json()
+    )
+    with Session(engine) as db:
+        assert db.get(RouteAdvertisement, created.json()["id"]).status == (
+            AdvertisementStatus.EXPIRED
+        )
