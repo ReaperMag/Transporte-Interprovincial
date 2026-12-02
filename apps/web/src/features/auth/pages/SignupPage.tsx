@@ -7,6 +7,7 @@ import type { SignupFormValues } from '../types/signup.types';
 import type { VerifyEmailLocationState } from './VerifyEmailPage';
 
 import './SignupPage.css';
+import { BrandMark } from '../../../shared/components/BrandMark';
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -43,7 +44,7 @@ export function SignupPage() {
   return (
     <main className="signup-page">
       <aside className="signup-page__intro" aria-hidden="true">
-        <p className="signup-page__brand">TRANSPORTE INTERPROVINCIAL</p>
+        <BrandMark className="signup-page__brand" />
         <p className="signup-page__intro-kicker">Cuenta de pasajero</p>
         <h2>Tu próximo viaje empieza aquí.</h2>
         <p>Reserva asientos, paga en línea y consulta tus boletos cuando quieras.</p>
@@ -55,7 +56,7 @@ export function SignupPage() {
           </h1>
 
           <p className="signup-page__description">
-            Completa tus datos para registrarte en Transporte Interprovincial.
+            Completa tus datos para registrarte en RutaEcuador.
           </p>
         </header>
 
