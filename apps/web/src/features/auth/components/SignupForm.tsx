@@ -7,7 +7,9 @@ import {
   emailError,
   nameError,
   onlyDigits,
+  passwordError,
 } from '../../../shared/utils/validation';
+import { PasswordChecklist } from '../../../shared/components/PasswordChecklist';
 import './SignupForm.css';
 
 const initialValues: SignupFormValues = {
@@ -31,6 +33,7 @@ export function SignupForm(props: SignupFormProps) {
     lastName: nameError(values.lastName),
     idNumber: cedulaError(values.idNumber),
     email: emailError(values.email),
+    password: passwordError(values.password),
   };
   const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
 
@@ -175,9 +178,10 @@ export function SignupForm(props: SignupFormProps) {
             onChange={(event) => updateField('password', event.target.value)}
             autoComplete="new-password"
             placeholder="Crea una contraseña"
-            minLength={8}
             maxLength={128}
             required
+            aria-invalid={Boolean(visibleError('password'))}
+            aria-describedby="signup-password-requirements"
           />
           <button
             type="button"
@@ -202,7 +206,6 @@ export function SignupForm(props: SignupFormProps) {
             onChange={(event) => updateField('confirmPassword', event.target.value)}
             autoComplete="new-password"
             placeholder="Repite tu contraseña"
-            minLength={8}
             maxLength={128}
             required
             aria-invalid={passwordsDoNotMatch}
@@ -226,6 +229,15 @@ export function SignupForm(props: SignupFormProps) {
         {passwordsDoNotMatch && (
           <p id="signup-password-error" className="signup-form__error" role="alert">
             Las contraseñas no coinciden.
+          </p>
+        )}
+      </div>
+
+      <div className="signup-form__requirements">
+        <PasswordChecklist id="signup-password-requirements" password={values.password} />
+        {visibleError('password') && (
+          <p className="signup-form__error" role="alert">
+            {visibleError('password')}
           </p>
         )}
       </div>
