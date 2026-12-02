@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
+from app.modules.advertising.router import router as advertising_router
 from app.modules.buses.router import (
     cooperative_buses_router,
     cooperative_bus_groups_router,
@@ -46,6 +47,7 @@ from app.modules.vehicle_catalog.router import router as vehicle_catalog_router
 router = APIRouter(prefix="/api/v1")
 
 router.include_router(auth_router)
+router.include_router(advertising_router)
 router.include_router(cooperative_bus_groups_router)
 router.include_router(cooperative_buses_router)
 router.include_router(cooperative_seat_types_router)

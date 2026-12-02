@@ -1,0 +1,346 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.config import settings
+from app.modules.advertising.models import (
+    AdvertisementStatus,
+    AdvertisingPaymentMethod,
+    AdvertisingPaymentStatus,
+    RouteAdvertisement,
+    RouteAdvertisementPayment,
+)
+from app.modules.cooperatives.models import Cooperative
+from app.modules.routes.models import Route
+from app.modules.trips.service import search_trips
+
+
+class AdvertisementNotFoundError(Exception):
+    pass
+
+
+class AdvertisementRouteNotEligibleError(Exception):
+    pass
+
+
+class AdvertisementLimitReachedError(Exception):
+    pass
+
+
+class AdvertisementPaymentConflictError(Exception):
+    pass
+
+
+class InvalidAdvertisementDurationError(Exception):
+    pass
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def daily_rate() -> Decimal:
+    return settings.advertising_daily_rate
+
+
+def expire_advertisements(db: Session, now: datetime | None = None) -> int:
+    """Marca como expiradas las publicidades activas cuyo periodo terminó."""
+    expired = db.execute(
+        update(RouteAdvertisement)
+        .where(
+            RouteAdvertisement.status == AdvertisementStatus.ACTIVE,
+            RouteAdvertisement.expires_at <= (now or _now()),
+        )
+        .values(status=AdvertisementStatus.EXPIRED)
+    ).rowcount
+    if expired:
+        db.commit()
+    return expired or 0
+
+
+def _available_trip_counts(
+    db: Session,
+    cooperative_id: int | None,
+) -> dict[int, int]:
+    counts: dict[int, int] = {}
+    for trip in search_trips(db, cooperative_id=cooperative_id):
+        if trip.availableSeats > 0:
+            counts[trip.routeId] = counts.get(trip.routeId, 0) + 1
+    return counts
+
+
+def eligible_routes(db: Session, cooperative_id: int) -> list[dict]:
+    now = _now()
+    expire_advertisements(db, now)
+    available_counts = _available_trip_counts(db, cooperative_id)
+    if not available_counts:
+        return []
+
+    occupied_route_ids = set(
+        db.scalars(
+            select(RouteAdvertisement.route_id).where(
+                RouteAdvertisement.route_id.in_(available_counts),
+                RouteAdvertisement.status.in_(
+                    (AdvertisementStatus.PENDING, AdvertisementStatus.ACTIVE)
+                ),
+                or_(
+                    RouteAdvertisement.expires_at.is_(None),
+                    RouteAdvertisement.expires_at > now,
+                ),
+            )
+        ).all()
+    )
+    route_ids = set(available_counts) - occupied_route_ids
+    if not route_ids:
+        return []
+
+    routes = db.scalars(
+        select(Route)
+        .options(joinedload(Route.origin_city), joinedload(Route.destination_city))
+        .where(
+            Route.id.in_(route_ids),
+            Route.cooperative_id == cooperative_id,
+            Route.is_active.is_(True),
+        )
+        .order_by(Route.id)
+    ).all()
+    return [
+        {
+            "id": route.id,
+            "origin_city": route.origin_city.name,
+            "destination_city": route.destination_city.name,
+            "available_trips": available_counts[route.id],
+        }
+        for route in routes
+    ]
+
+
+def _slot_usage(db: Session, cooperative_id: int) -> int:
+    return db.scalar(
+        select(func.count(RouteAdvertisement.id)).where(
+            RouteAdvertisement.cooperative_id == cooperative_id,
+            RouteAdvertisement.status.in_(
+                (AdvertisementStatus.PENDING, AdvertisementStatus.ACTIVE)
+            ),
+            or_(
+                RouteAdvertisement.expires_at.is_(None),
+                RouteAdvertisement.expires_at > _now(),
+            ),
+        )
+    ) or 0
+
+
+def slot_limit(db: Session, cooperative_id: int) -> dict[str, int]:
+    expire_advertisements(db)
+    maximum = settings.advertising_max_slots_per_cooperative
+    occupied = _slot_usage(db, cooperative_id)
+    return {
+        "max_slots": maximum,
+        "occupied_slots": occupied,
+        "available_slots": max(0, maximum - occupied),
+    }
+
+
+def _advertisement_query():
+    return select(RouteAdvertisement).options(
+        joinedload(RouteAdvertisement.route).joinedload(Route.origin_city),
+        joinedload(RouteAdvertisement.route).joinedload(Route.destination_city),
+        joinedload(RouteAdvertisement.payment),
+    )
+
+
+def _advertisement_read(advertisement: RouteAdvertisement) -> dict:
+    route = advertisement.route
+    payment = advertisement.payment
+    return {
+        "id": advertisement.id,
+        "cooperative_id": advertisement.cooperative_id,
+        "route_id": advertisement.route_id,
+        "route": {
+            "id": route.id,
+            "origin_city": route.origin_city.name,
+            "destination_city": route.destination_city.name,
+        },
+        "duration_days": advertisement.duration_days,
+        "daily_rate": advertisement.daily_rate,
+        "total_amount": advertisement.total_amount,
+        "created_at": _as_utc(advertisement.created_at),
+        "starts_at": _as_utc(advertisement.starts_at),
+        "expires_at": _as_utc(advertisement.expires_at),
+        "status": advertisement.status,
+        "payment": {
+            "id": payment.id,
+            "amount": payment.amount,
+            "method": payment.method,
+            "transaction_reference": payment.transaction_reference,
+            "status": payment.status,
+            "attempted_at": _as_utc(payment.attempted_at),
+            "approved_at": _as_utc(payment.approved_at),
+        },
+    }
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def create_advertisement(
+    db: Session,
+    cooperative_id: int,
+    route_id: int,
+    duration_days: int,
+    payment_method: AdvertisingPaymentMethod,
+) -> dict:
+    if isinstance(duration_days, bool) or duration_days <= 0:
+        raise InvalidAdvertisementDurationError
+    if slot_limit(db, cooperative_id)["available_slots"] <= 0:
+        raise AdvertisementLimitReachedError
+    if not any(route["id"] == route_id for route in eligible_routes(db, cooperative_id)):
+        raise AdvertisementRouteNotEligibleError
+
+    rate = daily_rate()
+    total = (rate * duration_days).quantize(Decimal("0.01"))
+    advertisement = RouteAdvertisement(
+        cooperative_id=cooperative_id,
+        route_id=route_id,
+        duration_days=duration_days,
+        daily_rate=rate,
+        total_amount=total,
+        status=AdvertisementStatus.PENDING,
+        payment=RouteAdvertisementPayment(
+            amount=total,
+            method=payment_method,
+            status=AdvertisingPaymentStatus.PENDING,
+        ),
+    )
+    db.add(advertisement)
+    db.commit()
+    return get_advertisement(db, cooperative_id, advertisement.id)
+
+
+def list_advertisements(db: Session, cooperative_id: int) -> list[dict]:
+    expire_advertisements(db)
+    advertisements = db.scalars(
+        _advertisement_query()
+        .where(RouteAdvertisement.cooperative_id == cooperative_id)
+        .order_by(RouteAdvertisement.created_at.desc(), RouteAdvertisement.id.desc())
+    ).unique().all()
+    return [_advertisement_read(advertisement) for advertisement in advertisements]
+
+
+def get_advertisement(
+    db: Session,
+    cooperative_id: int,
+    advertisement_id: int,
+) -> dict:
+    expire_advertisements(db)
+    advertisement = db.scalars(
+        _advertisement_query().where(
+            RouteAdvertisement.id == advertisement_id,
+            RouteAdvertisement.cooperative_id == cooperative_id,
+        )
+    ).unique().first()
+    if advertisement is None:
+        raise AdvertisementNotFoundError
+    return _advertisement_read(advertisement)
+
+
+def active_advertisements(db: Session) -> list[dict]:
+    now = _now()
+    expire_advertisements(db, now)
+    advertisements = db.scalars(
+        _advertisement_query()
+        .join(RouteAdvertisement.route)
+        .join(RouteAdvertisement.cooperative)
+        .where(
+            RouteAdvertisement.status == AdvertisementStatus.ACTIVE,
+            RouteAdvertisement.starts_at <= now,
+            RouteAdvertisement.expires_at > now,
+            Route.is_active.is_(True),
+            Cooperative.is_active.is_(True),
+        )
+        .order_by(RouteAdvertisement.created_at.desc())
+    ).unique().all()
+    return [
+        {
+            "id": advertisement.id,
+            "cooperative_id": advertisement.cooperative_id,
+            "cooperative_name": advertisement.cooperative.name,
+            "cooperative_logo_url": advertisement.cooperative.logo_url,
+            "route_id": advertisement.route_id,
+            "route": {
+                "id": advertisement.route.id,
+                "origin_city": advertisement.route.origin_city.name,
+                "destination_city": advertisement.route.destination_city.name,
+            },
+            "starts_at": _as_utc(advertisement.starts_at),
+            "expires_at": _as_utc(advertisement.expires_at),
+        }
+        for advertisement in advertisements
+    ]
+
+
+def approve_advertisement_payment(
+    db: Session,
+    cooperative_id: int,
+    advertisement_id: int,
+    approved_at: datetime | None = None,
+) -> dict:
+    """Activa una publicidad al aprobar su pago desde el flujo de pagos."""
+    advertisement = db.scalars(
+        _advertisement_query().where(
+            RouteAdvertisement.id == advertisement_id,
+            RouteAdvertisement.cooperative_id == cooperative_id,
+        )
+    ).unique().first()
+    if advertisement is None:
+        raise AdvertisementNotFoundError
+    if (
+        advertisement.status != AdvertisementStatus.PENDING
+        or advertisement.payment.status != AdvertisingPaymentStatus.PENDING
+    ):
+        raise AdvertisementPaymentConflictError
+
+    start = approved_at or _now()
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    else:
+        start = start.astimezone(timezone.utc)
+    advertisement.payment.status = AdvertisingPaymentStatus.APPROVED
+    advertisement.payment.approved_at = start
+    advertisement.starts_at = start
+    advertisement.expires_at = start + timedelta(days=advertisement.duration_days)
+    advertisement.status = AdvertisementStatus.ACTIVE
+    db.commit()
+    return get_advertisement(db, cooperative_id, advertisement_id)
+
+
+def reject_advertisement_payment(
+    db: Session,
+    cooperative_id: int,
+    advertisement_id: int,
+) -> dict:
+    """Registra un rechazo sin activar la publicidad."""
+    advertisement = db.scalars(
+        _advertisement_query().where(
+            RouteAdvertisement.id == advertisement_id,
+            RouteAdvertisement.cooperative_id == cooperative_id,
+        )
+    ).unique().first()
+    if advertisement is None:
+        raise AdvertisementNotFoundError
+    if (
+        advertisement.status != AdvertisementStatus.PENDING
+        or advertisement.payment.status != AdvertisingPaymentStatus.PENDING
+    ):
+        raise AdvertisementPaymentConflictError
+
+    advertisement.payment.status = AdvertisingPaymentStatus.REJECTED
+    db.commit()
+    return get_advertisement(db, cooperative_id, advertisement_id)
