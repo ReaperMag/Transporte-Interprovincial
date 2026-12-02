@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   HISTORICAL_LOCATION_GROUP,
   normalizeGeographicSearch,
@@ -56,6 +57,10 @@ function formatLongDate(dateString: string): string {
 
 /** Buscador de viajes (origen, destino y fecha) con sus resultados. */
 export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
+  const [searchParams] = useSearchParams();
+  const selectedRouteId = Number(searchParams.get('route_id'));
+  const routeId =
+    Number.isSafeInteger(selectedRouteId) && selectedRouteId > 0 ? selectedRouteId : undefined;
   const [cities, setCities] = useState<TripCity[]>([]);
   const [trips, setTrips] = useState<TripSearchResult[]>([]);
 
@@ -83,6 +88,7 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
     observer.observe(resultsArea);
     return () => observer.disconnect();
   }, [resultsArea]);
+  const [routeDateWasChanged, setRouteDateWasChanged] = useState(false);
   // El campo de fecha permite escribir a mano: solo se consulta si la fecha está en el rango.
   const isDateInRange = selectedDate >= today && selectedDate <= maxDate;
   const [originCityId, setOriginCityId] = useState('');
@@ -166,10 +172,12 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
       try {
         const results = await searchPassengerTrips(
           {
-            travelDate: selectedDate,
+            travelDate:
+              isPublic && routeId !== undefined && !routeDateWasChanged ? undefined : selectedDate,
             includePast: true,
             originCityId: originCityId ? Number(originCityId) : undefined,
             destinationCityId: destinationCityId ? Number(destinationCityId) : undefined,
+            routeId,
           },
           isPublic,
         );
@@ -195,7 +203,15 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
     return () => {
       active = false;
     };
-  }, [selectedDate, isDateInRange, originCityId, destinationCityId, isPublic]);
+  }, [
+    selectedDate,
+    isDateInRange,
+    originCityId,
+    destinationCityId,
+    routeId,
+    routeDateWasChanged,
+    isPublic,
+  ]);
 
   return (
     <section className="passenger-dashboard__routes-section" aria-labelledby="routes-heading">
@@ -292,7 +308,10 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
             className="passenger-dashboard__date-step"
             aria-label="Día anterior"
             disabled={!isDateInRange || selectedDate <= today}
-            onClick={() => setSelectedDate(addDaysToDateString(selectedDate, -1))}
+            onClick={() => {
+              setRouteDateWasChanged(true);
+              setSelectedDate(addDaysToDateString(selectedDate, -1));
+            }}
           >
             ‹
           </button>
@@ -303,20 +322,30 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
             min={today}
             max={maxDate}
             value={selectedDate}
-            onChange={(event) => setSelectedDate(event.target.value)}
+            onChange={(event) => {
+              setRouteDateWasChanged(true);
+              setSelectedDate(event.target.value);
+            }}
           />
           <button
             type="button"
             className="passenger-dashboard__date-step"
             aria-label="Día siguiente"
             disabled={!isDateInRange || selectedDate >= maxDate}
-            onClick={() => setSelectedDate(addDaysToDateString(selectedDate, 1))}
+            onClick={() => {
+              setRouteDateWasChanged(true);
+              setSelectedDate(addDaysToDateString(selectedDate, 1));
+            }}
           >
             ›
           </button>
         </div>
         {isDateInRange ? (
-          <p className="passenger-dashboard__date-summary">{formatLongDate(selectedDate)}</p>
+          <p className="passenger-dashboard__date-summary">
+            {isPublic && routeId !== undefined && !routeDateWasChanged
+              ? 'Próximos 7 días'
+              : formatLongDate(selectedDate)}
+          </p>
         ) : (
           <p role="alert" className="passenger-dashboard__error">
             Elige una fecha entre hoy y el {formatLongDate(maxDate)}.
@@ -348,7 +377,11 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
             <div className="passenger-dashboard__trip-list passenger-trip-results__list">
               {trips.length === 0 ? (
                 <div className="passenger-dashboard__empty" role="status">
-                  <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
+                  <h3>
+                    {isPublic && routeId !== undefined && !routeDateWasChanged
+                      ? 'No hay viajes publicados para esta ruta en los próximos 7 días'
+                      : `No hay viajes publicados para el ${formatLongDate(selectedDate)}`}
+                  </h3>
                   <p>
                     {originCityId || destinationCityId
                       ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
