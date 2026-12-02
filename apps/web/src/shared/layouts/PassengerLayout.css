@@ -92,9 +92,12 @@ body:has(.passenger-layout) {
 
 .passenger-layout__content {
   min-width: 0;
-  max-width: 1240px;
-  margin: 0 auto;
   padding: 28px 38px 48px;
+}
+
+/* Las páginas del pasajero ocupan todo el ancho disponible. */
+.passenger-layout__content > :is(.passenger-dashboard, .passenger-trip-search, .passenger-profile) {
+  max-width: none;
 }
 
 /* Encabezado destacado de cada página, con el mismo estilo del administrador. */
