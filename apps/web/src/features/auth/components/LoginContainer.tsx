@@ -18,7 +18,7 @@ export function LoginContainer() {
 
     try {
       const account = await loginAccount(credentials);
-      await refreshSession();
+      await refreshSession(account);
       navigate(
         account.accountType === 'super_admin'
           ? '/admin/cooperativas'
