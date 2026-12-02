@@ -73,7 +73,7 @@ export function cedulaError(value: string): string | null {
     return 'Ingresa la cédula.';
   }
   if (!/^\d{10}$/.test(value)) {
-    return 'La cédula debe tener exactamente 10 números.';
+    return 'La cédula ecuatoriana debe tener exactamente 10 números.';
   }
   return isValidCedula(value) ? null : 'La cédula ecuatoriana no es válida.';
 }
