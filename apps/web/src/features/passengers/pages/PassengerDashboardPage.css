@@ -290,6 +290,18 @@
   box-shadow: 0 8px 24px rgba(14, 90, 107, 0.1);
 }
 
+/* Fila que se puede elegir y fila elegida */
+.passenger-trip-row--selectable {
+  cursor: pointer;
+}
+
+.passenger-trip-row--selected,
+.passenger-trip-row--selected:not(.passenger-trip-row--past):hover {
+  border-color: #0e5a6b;
+  background: #f2f8f8;
+  box-shadow: 0 0 0 2px rgba(14, 90, 107, 0.25);
+}
+
 /* Fila pasada / bloqueada */
 .passenger-trip-row--past {
   background: #faf9f6;
@@ -468,6 +480,25 @@
 }
 
 /* Acciones */
+.passenger-trip-row__select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #0e5a6b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-row__select input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0e5a6b;
+  cursor: pointer;
+}
+
 .passenger-trip-row__actions {
   gap: 8px;
 }

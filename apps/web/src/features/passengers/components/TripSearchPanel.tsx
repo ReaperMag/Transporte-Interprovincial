@@ -63,6 +63,8 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
   const today = useMemo(() => getEcuadorDateString(new Date()), []);
   const maxDate = useMemo(() => addDaysToDateString(today, MAX_SEARCH_DAYS_AHEAD), [today]);
   const [selectedDate, setSelectedDate] = useState(today);
+  // Viaje elegido para ver su resumen; se ignora si ya no está en los resultados.
+  const [selectedTripId, setSelectedTripId] = useState<number | null>(null);
   // El campo de fecha permite escribir a mano: solo se consulta si la fecha está en el rango.
   const isDateInRange = selectedDate >= today && selectedDate <= maxDate;
   const [originCityId, setOriginCityId] = useState('');
@@ -332,7 +334,15 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
                 </p>
               </div>
             ) : (
-              trips.map((trip) => <TripRow key={trip.tripId} trip={trip} isPublic={isPublic} />)
+              trips.map((trip) => (
+                <TripRow
+                  key={trip.tripId}
+                  trip={trip}
+                  isPublic={isPublic}
+                  isSelected={trip.tripId === selectedTripId}
+                  onSelect={() => setSelectedTripId(trip.tripId)}
+                />
+              ))
             )}
           </div>
         </div>

@@ -18,8 +18,18 @@ import {
  * Queda preparada para sumar debajo un área «details» (el «ver más» con los datos
  * del bus) sin cambiar el resto de la fila.
  */
-export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: boolean }) {
+interface TripRowProps {
+  trip: TripSearchResult;
+  isPublic: boolean;
+  /** Si es el viaje elegido para ver su resumen. */
+  isSelected?: boolean;
+  /** Elige este viaje; las salidas pasadas no se pueden elegir. */
+  onSelect?: () => void;
+}
+
+export function TripRow({ trip, isPublic, isSelected = false, onSelect }: TripRowProps) {
   const past = isTripPast(trip);
+  const selectable = Boolean(onSelect) && !past;
   const departure = getDepartureParts(trip.departureAt);
   const arrival = getApproximateArrival(departure.time, trip.durationMinutes);
   const lowestFare = getLowestFare(trip.fares);
@@ -28,8 +38,17 @@ export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: 
 
   return (
     <article
-      className={`passenger-trip-row${past ? ' passenger-trip-row--past' : ''}`}
+      className={`passenger-trip-row${past ? ' passenger-trip-row--past' : ''}${
+        selectable ? ' passenger-trip-row--selectable' : ''
+      }${isSelected ? ' passenger-trip-row--selected' : ''}`}
       aria-label={`Viaje de ${trip.originCityName} a ${trip.destinationCityName}, salida ${departure.time}`}
+      onClick={(event) => {
+        // Un clic en la fila la elige, salvo en sus enlaces, botones y controles.
+        if (!selectable || (event.target as HTMLElement).closest('a, button, input, label')) {
+          return;
+        }
+        onSelect?.();
+      }}
     >
       <div className="passenger-trip-row__main">
         <div className="passenger-trip-row__cell passenger-trip-row__schedule">
@@ -132,6 +151,17 @@ export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: 
             </>
           ) : (
             <>
+              {onSelect && (
+                <label className="passenger-trip-row__select">
+                  <input
+                    type="radio"
+                    name="selected-trip"
+                    checked={isSelected}
+                    onChange={onSelect}
+                  />
+                  {isSelected ? 'Viaje elegido' : 'Elegir este viaje'}
+                </label>
+              )}
               <Link
                 to={isPublic ? `/viajes/${trip.tripId}/asientos?${seatsQuery}` : seatSelectionPath}
                 className="passenger-trip-row__button passenger-trip-row__button--primary"
