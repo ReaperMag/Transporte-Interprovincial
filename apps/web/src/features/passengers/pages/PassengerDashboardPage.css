@@ -361,22 +361,116 @@
   font-size: 0.85rem;
 }
 
-.passenger-trip-summary__fares {
+.passenger-trip-summary__fieldset {
   display: grid;
-  gap: 4px;
-  margin: 0;
+  gap: 6px;
+  margin: 0 0 14px;
   padding: 0;
-  list-style: none;
+  border: 0;
 }
 
-.passenger-trip-summary__fares li {
+.passenger-trip-summary__fieldset legend {
+  padding: 0;
+}
+
+.passenger-trip-summary__fare-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e0ddd7;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.passenger-trip-summary__fare-option:has(input:checked) {
+  border-color: #0e5a6b;
+  background: #f2f8f8;
+}
+
+.passenger-trip-summary__fare-option input {
+  margin: 0;
+  accent-color: #0e5a6b;
+}
+
+.passenger-trip-summary__fare-option strong {
+  margin-left: auto;
+  color: #0e5a6b;
+}
+
+.passenger-trip-summary__tickets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.passenger-trip-summary__tickets .passenger-trip-summary__subtitle {
+  margin: 0;
+}
+
+.passenger-trip-summary__stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.passenger-trip-summary__stepper button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dedbd4;
+  border-radius: 10px;
+  background: #f7f6f3;
+  color: #0e5a6b;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-summary__stepper button:disabled {
+  color: #b5b0a6;
+  cursor: not-allowed;
+}
+
+.passenger-trip-summary__stepper output {
+  min-width: 32px;
+  color: #14212b;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.passenger-trip-summary__total {
+  padding-top: 12px;
+  border-top: 1px dashed #e6e3dd;
+}
+
+.passenger-trip-summary__breakdown,
+.passenger-trip-summary__total-line {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  gap: 12px;
+  margin: 0;
 }
 
-.passenger-trip-summary__fares strong {
+.passenger-trip-summary__breakdown {
+  color: #55626d;
+  font-size: 0.82rem;
+}
+
+.passenger-trip-summary__total-line {
+  align-items: baseline;
+  margin-top: 6px;
+  color: #14212b;
+  font-weight: 700;
+}
+
+.passenger-trip-summary__total-line strong {
   color: #0e5a6b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
 }
 
 .passenger-trip-summary__note {
