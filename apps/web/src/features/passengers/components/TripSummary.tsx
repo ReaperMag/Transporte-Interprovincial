@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { TripSearchResult } from '../services/trip.service';
+import { ReserveTripLink } from './ReserveTripLink';
 import {
   formatDuration,
   formatPrice,
   getApproximateArrival,
   getDepartureParts,
+  getSeatSelectionPath,
 } from './tripFormat';
 
 /** Nombre legible del tipo de asiento. */
@@ -169,6 +171,23 @@ function SelectedTripSummary({ trip }: { trip: TripSearchResult }) {
             La disponibilidad de cada tipo de asiento se confirma al elegir los asientos.
           </p>
         </div>
+      )}
+
+      {total !== null ? (
+        <ReserveTripLink
+          seatSelectionPath={getSeatSelectionPath(trip)}
+          className="passenger-trip-row__button passenger-trip-row__button--reserve passenger-trip-summary__continue"
+        >
+          Continuar con la reserva
+        </ReserveTripLink>
+      ) : (
+        <button
+          type="button"
+          disabled
+          className="passenger-trip-row__button passenger-trip-row__button--disabled passenger-trip-summary__continue"
+        >
+          Continuar con la reserva
+        </button>
       )}
     </div>
   );

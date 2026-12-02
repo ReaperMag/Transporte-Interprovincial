@@ -8,6 +8,7 @@ import {
   getDepartureParts,
   getLowestFare,
   getSeatLevel,
+  getSeatSelectionPath,
   isTripPast,
 } from './tripFormat';
 
@@ -34,7 +35,7 @@ export function TripRow({ trip, isPublic, isSelected = false, onSelect }: TripRo
   const arrival = getApproximateArrival(departure.time, trip.durationMinutes);
   const lowestFare = getLowestFare(trip.fares);
   const seatsQuery = `origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
-  const seatSelectionPath = `/pasajero/viajes/${trip.tripId}/asientos?${seatsQuery}`;
+  const seatSelectionPath = getSeatSelectionPath(trip);
 
   return (
     <article
