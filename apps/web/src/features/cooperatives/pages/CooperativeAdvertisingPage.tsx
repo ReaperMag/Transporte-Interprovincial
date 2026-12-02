@@ -15,7 +15,7 @@ import { getAuthenticatedCooperativeProfile } from '../services/cooperative.serv
 import './CooperativeAdvertisingPage.css';
 
 type ContractStep = 'routes' | 'duration' | 'confirmation' | 'payment';
-type HistoryFilter = 'all' | 'active' | 'expired' | 'rejected';
+type HistoryFilter = 'all' | 'active' | 'pending' | 'expired' | 'rejected';
 
 type PaymentForm = {
   cardNumber: string;
@@ -96,6 +96,8 @@ export function CooperativeAdvertisingPage() {
   const [durationDays, setDurationDays] = useState('7');
   const [step, setStep] = useState<ContractStep>('routes');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
+  const [routeSearch, setRouteSearch] = useState('');
+  const [advertisementSearch, setAdvertisementSearch] = useState('');
   const [paymentTarget, setPaymentTarget] = useState<RouteAdvertisement | null>(null);
   const [paymentForm, setPaymentForm] = useState<PaymentForm>(emptyPayment);
   const [loading, setLoading] = useState(true);
@@ -110,18 +112,46 @@ export function CooperativeAdvertisingPage() {
       : '0.00';
   }, [durationDays, rate]);
 
+  const visibleRoutes = useMemo(() => {
+    const query = routeSearch.trim().toLocaleLowerCase('es');
+    return routes.filter((route) =>
+      `${route.id} ${route.originCity} ${route.destinationCity}`
+        .toLocaleLowerCase('es')
+        .includes(query),
+    );
+  }, [routeSearch, routes]);
+
+  const advertisementCounts = useMemo<Record<HistoryFilter, number>>(
+    () => ({
+      all: advertisements.length,
+      active: advertisements.filter((item) => item.status === 'active').length,
+      pending: advertisements.filter(
+        (item) => item.status === 'pending' && item.payment.status === 'pending',
+      ).length,
+      expired: advertisements.filter((item) => item.status === 'expired').length,
+      rejected: advertisements.filter((item) => item.payment.status === 'rejected').length,
+    }),
+    [advertisements],
+  );
+
   const visibleAdvertisements = useMemo(() => {
-    if (historyFilter === 'active') {
-      return advertisements.filter((item) => item.status === 'active');
-    }
-    if (historyFilter === 'expired') {
-      return advertisements.filter((item) => item.status === 'expired');
-    }
-    if (historyFilter === 'rejected') {
-      return advertisements.filter((item) => item.payment.status === 'rejected');
-    }
-    return advertisements;
-  }, [advertisements, historyFilter]);
+    const query = advertisementSearch.trim().toLocaleLowerCase('es');
+    return advertisements.filter((item) => {
+      const matchesFilter =
+        historyFilter === 'all' ||
+        (historyFilter === 'active' && item.status === 'active') ||
+        (historyFilter === 'pending' &&
+          item.status === 'pending' &&
+          item.payment.status === 'pending') ||
+        (historyFilter === 'expired' && item.status === 'expired') ||
+        (historyFilter === 'rejected' && item.payment.status === 'rejected');
+      const matchesSearch =
+        `${item.id} ${item.routeId} ${item.route.originCity} ${item.route.destinationCity}`
+          .toLocaleLowerCase('es')
+          .includes(query);
+      return matchesFilter && matchesSearch;
+    });
+  }, [advertisements, advertisementSearch, historyFilter]);
 
   const refresh = useCallback(async () => {
     const [nextRate, nextSlots, nextRoutes, nextAdvertisements] = await loadAdvertisingData();
@@ -326,28 +356,51 @@ export function CooperativeAdvertisingPage() {
                     No hay rutas activas elegibles con viajes disponibles en este momento.
                   </p>
                 ) : (
-                  <div className="cooperative-advertising__route-grid">
-                    {routes.map((route) => (
-                      <article className="cooperative-advertising__route-card" key={route.id}>
-                        <div className="cooperative-advertising__route-icon" aria-hidden="true">↗</div>
-                        <span className="cooperative-advertising__route-availability">
-                          <span aria-hidden="true" /> Disponible
-                        </span>
-                        <p className="cooperative-advertising__route-label">Ruta #{route.id}</p>
-                        <h3>{route.originCity}<span aria-hidden="true"> → </span>{route.destinationCity}</h3>
-                        <p className="cooperative-advertising__route-detail">
-                          {route.availableTrips} {route.availableTrips === 1 ? 'viaje disponible' : 'viajes disponibles'}
-                        </p>
-                        <button
-                          disabled={saving}
-                          onClick={() => chooseRoute(route)}
-                          type="button"
-                        >
-                          Contratar publicidad
-                        </button>
-                      </article>
-                    ))}
-                  </div>
+                  <>
+                    <div className="cooperative-advertising__route-tools">
+                      <label className="cooperative-advertising__search">
+                        Buscar ruta elegible
+                        <input
+                          aria-label="Buscar rutas elegibles"
+                          onChange={(event) => setRouteSearch(event.target.value)}
+                          placeholder="Origen, destino o número de ruta"
+                          type="search"
+                          value={routeSearch}
+                        />
+                      </label>
+                      <span className="cooperative-advertising__result-count" role="status">
+                        {visibleRoutes.length} de {routes.length} rutas
+                      </span>
+                    </div>
+                    {visibleRoutes.length === 0 ? (
+                      <p className="cooperative-advertising__empty">
+                        No hay rutas que coincidan con tu búsqueda.
+                      </p>
+                    ) : (
+                      <div className="cooperative-advertising__route-grid">
+                        {visibleRoutes.map((route) => (
+                          <article className="cooperative-advertising__route-card" key={route.id}>
+                            <div className="cooperative-advertising__route-icon" aria-hidden="true">↗</div>
+                            <span className="cooperative-advertising__route-availability">
+                              <span aria-hidden="true" /> Disponible
+                            </span>
+                            <p className="cooperative-advertising__route-label">Ruta #{route.id}</p>
+                            <h3>{route.originCity}<span aria-hidden="true"> → </span>{route.destinationCity}</h3>
+                            <p className="cooperative-advertising__route-detail">
+                              {route.availableTrips} {route.availableTrips === 1 ? 'viaje disponible' : 'viajes disponibles'}
+                            </p>
+                            <button
+                              disabled={saving}
+                              onClick={() => chooseRoute(route)}
+                              type="button"
+                            >
+                              Contratar publicidad
+                            </button>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )
               )}
 
@@ -519,6 +572,7 @@ export function CooperativeAdvertisingPage() {
                 {([
                   ['all', 'Todas'],
                   ['active', 'Activas'],
+                  ['pending', 'Pendientes'],
                   ['expired', 'Expiradas'],
                   ['rejected', 'Pagos rechazados'],
                 ] as const).map(([value, label]) => (
@@ -530,14 +584,30 @@ export function CooperativeAdvertisingPage() {
                     type="button"
                   >
                     {label}
+                    <span className="cooperative-advertising__filter-count" aria-hidden="true">
+                      {advertisementCounts[value]}
+                    </span>
                   </button>
                 ))}
               </div>
+              <label className="cooperative-advertising__search cooperative-advertising__history-search">
+                Buscar en mis publicidades
+                <input
+                  aria-label="Buscar en mis publicidades"
+                  onChange={(event) => setAdvertisementSearch(event.target.value)}
+                  placeholder="Origen, destino o número de ruta"
+                  type="search"
+                  value={advertisementSearch}
+                />
+              </label>
+              <p className="cooperative-advertising__result-count" role="status">
+                Mostrando {visibleAdvertisements.length} de {advertisements.length} publicidades
+              </p>
               {visibleAdvertisements.length === 0 ? (
                 <p className="cooperative-advertising__empty">
                   {advertisements.length === 0
                     ? 'Aún no tienes contrataciones publicitarias.'
-                    : 'No hay publicidades para este filtro.'}
+                    : 'No hay publicidades que coincidan con la búsqueda y el filtro.'}
                 </p>
               ) : (
                 <div className="cooperative-advertising__history-list">
