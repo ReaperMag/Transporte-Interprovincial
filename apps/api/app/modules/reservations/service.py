@@ -419,6 +419,15 @@ def get_trip_seats(
         template.seats,
         key=lambda seat: (seat.floor, seat.number),
     )
+    fares = db.scalars(
+        select(Fare)
+        .where(
+            Fare.route_id == trip.frequency.route_id,
+            Fare.origin_city_id == origin_city_id,
+            Fare.destination_city_id == destination_city_id,
+        )
+        .order_by(Fare.seat_type)
+    ).all()
 
     return TripSeatsResponse(
         tripId=trip.id,
@@ -440,6 +449,7 @@ def get_trip_seats(
             )
             for seat in seats
         ],
+        fares=[PublicTripFare(seatType=fare.seat_type, price=fare.price) for fare in fares],
     )
 
 
@@ -493,7 +503,7 @@ def get_public_trip_seats(
         .order_by(Fare.seat_type)
     ).all()
     return PublicTripSeatsResponse(
-        **availability.model_dump(),
+        **availability.model_dump(exclude={"fares"}),
         fares=[PublicTripFare(seatType=fare.seat_type, price=fare.price) for fare in fares],
     )
 
@@ -608,6 +618,24 @@ def create_reservation(
     occupied = get_occupied_seat_ids(db, trip, segment)
 
     template_seats = {seat.id: seat for seat in (trip.template or trip.bus.template).seats}
+    if payload.seatSelections is not None:
+        requested_counts = {
+            selection.seatType: selection.quantity
+            for selection in payload.seatSelections
+        }
+        actual_counts: dict[object, int] = {}
+        for item in payload.seats:
+            seat = template_seats.get(item.seatId)
+            if seat is None:
+                raise SeatUnavailableError("El asiento no pertenece al bus de este viaje.")
+            actual_counts[seat.seat_type] = actual_counts.get(seat.seat_type, 0) + 1
+        if actual_counts != {
+            seat_type: requested_counts.get(seat_type, 0)
+            for seat_type in actual_counts
+        } or set(actual_counts) != set(requested_counts):
+            raise SeatUnavailableError(
+                "Los asientos seleccionados no coinciden con las cantidades solicitadas por tipo."
+            )
 
     reservation_seats: list[ReservationSeat] = []
     total = Decimal("0.00")
