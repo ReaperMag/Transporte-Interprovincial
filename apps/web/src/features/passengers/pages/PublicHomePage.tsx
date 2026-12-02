@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { SponsoredRoutesSection } from '../components/SponsoredRoutesSection';
 import { TripSearchPanel } from '../components/TripSearchPanel';
+import { BrandMark } from '../../../shared/components/BrandMark';
 
 const heroImages = Array.from(
   { length: 5 },
@@ -13,11 +14,8 @@ export function PublicLayout() {
     <div className="public-site">
       <header className="public-site__header">
         <nav className="public-site__nav" aria-label="Navegación principal">
-          <Link className="public-site__brand" to="/">
-            <span aria-hidden="true">▰</span>
-            <span>
-              TRANSPORTE <small>Interprovincial</small>
-            </span>
+          <Link className="public-site__brand" to="/" aria-label="RutaEcuador, ir al inicio">
+            <BrandMark />
           </Link>
           <div className="public-site__account">
             <Link to="/login">Iniciar sesión</Link>
