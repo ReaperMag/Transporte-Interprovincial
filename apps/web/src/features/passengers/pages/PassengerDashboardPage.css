@@ -376,26 +376,18 @@
 .passenger-trip-summary__fare-option {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid #e0ddd7;
   border-radius: 10px;
   font-size: 0.85rem;
-  cursor: pointer;
 }
-
-.passenger-trip-summary__fare-option:has(input:checked) {
-  border-color: #0e5a6b;
-  background: #f2f8f8;
+.passenger-trip-summary__fare-option > div:first-child {
+  display: grid;
+  gap: 2px;
 }
-
-.passenger-trip-summary__fare-option input {
-  margin: 0;
-  accent-color: #0e5a6b;
-}
-
 .passenger-trip-summary__fare-option strong {
-  margin-left: auto;
   color: #0e5a6b;
 }
 
@@ -458,6 +450,10 @@
 .passenger-trip-summary__breakdown {
   color: #55626d;
   font-size: 0.82rem;
+}
+.passenger-trip-summary__breakdown {
+  flex-direction: column;
+  gap: 3px;
 }
 
 .passenger-trip-summary__total-line {

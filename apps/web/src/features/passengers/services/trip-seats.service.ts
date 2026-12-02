@@ -17,6 +17,7 @@ export interface TripSeatsResponse {
   rows: number;
   columns: number;
   seats: TripSeat[];
+  fares: { seatType: string; price: string }[];
 }
 
 export interface PublicTripSeatsResponse extends TripSeatsResponse {
