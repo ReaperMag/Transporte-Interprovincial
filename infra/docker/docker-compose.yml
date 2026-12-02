@@ -8,8 +8,8 @@ services:
     build:
       context: ../../apps/api
       args:
-        APP_VERSION: ${APP_VERSION:-dev}
-    image: transporte-interprovincial-api:${APP_VERSION:-dev}
+        APP_VERSION: ${APP_VERSION:-1.2.0}
+    image: transporte-interprovincial-api:${APP_VERSION:-1.2.0}
     env_file:
       - path: ../../apps/api/.env
         required: false
@@ -30,8 +30,8 @@ services:
       context: ../..
       dockerfile: apps/web/Dockerfile
       args:
-        APP_VERSION: ${APP_VERSION:-dev}
-    image: transporte-interprovincial-web:${APP_VERSION:-dev}
+        APP_VERSION: ${APP_VERSION:-1.2.0}
+    image: transporte-interprovincial-web:${APP_VERSION:-1.2.0}
     depends_on:
       - api
     ports:
