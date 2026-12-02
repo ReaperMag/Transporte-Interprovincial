@@ -173,8 +173,9 @@ Un visitante no registrado puede buscar viajes directamente en la página princi
 
 1. Elige el origen y el destino (provincia, cantón y localidad) y la fecha del viaje en el calendario. Se puede elegir cualquier día entre hoy y los próximos 90 días; los botones ‹ › avanzan de un día en un día.
 2. Los resultados de esa fecha aparecen en la misma página. Cada viaje es una fila horizontal de ancho completo con, de izquierda a derecha: la hora de salida y la llegada aproximada (≈, calculada con la duración de la ruta), la ruta y su estado, la cooperativa y el bus, los asientos libres, el precio «Desde» con las tarifas por tipo de asiento y los botones. En tablet y celular la fila se reorganiza sin desplazamiento horizontal. Si ese día no hay viajes publicados, se muestra un aviso para probar otra fecha.
-3. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
-4. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
+3. Al elegir un viaje («Elegir este viaje» o un clic en la fila), la fila se resalta y a la derecha aparece el **resumen**: detalles del viaje, el tipo de asiento con su precio, la cantidad de boletos (hasta los asientos libres, con un máximo de 10) y el **total estimado** para pasajeros regulares. Los descuentos de ley se aplican al registrar a los pasajeros, y el total final se confirma al crear la reserva. «Continuar con la reserva» sigue las mismas reglas que «Reservar». En tablet y celular, el resumen va debajo de la lista y una barra inferior muestra el total con el botón «Ver resumen».
+4. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
+5. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
 
 | Ruta pública | Funcionalidad |
 |---|---|

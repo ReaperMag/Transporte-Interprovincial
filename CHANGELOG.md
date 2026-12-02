@@ -7,6 +7,10 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Added
+
+- En viajes disponibles se puede elegir un viaje: la fila se resalta y a la derecha aparece un resumen con los detalles del viaje, el precio por tipo de asiento, la cantidad de boletos y el total estimado para pasajeros regulares, con el botón «Continuar con la reserva». Los descuentos de ley se aplican al registrar a los pasajeros. En tablet y celular el resumen va debajo de la lista, con una barra inferior que muestra el total. Aplica en la página principal y en el panel del pasajero (#101).
+
 ### Changed
 
 - La búsqueda de viajes (origen, destino y fecha) está ahora en la página principal, debajo de la presentación, y muestra los resultados en la misma página sin iniciar sesión. Se quitó la pestaña «Viajes disponibles» del menú público y `/viajes` redirige a la búsqueda de la página principal. El botón «Reservar» pide iniciar sesión y, al ingresar, abre la selección de asientos del viaje elegido; la vista previa de asientos ofrece también crear una cuenta (#94).
