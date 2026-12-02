@@ -28,6 +28,7 @@ MODEL_MODULES = (
     "app.modules.tickets.models",
     "app.modules.notifications.models",
     "app.modules.login_attempts.models",
+    "app.modules.advertising.models",
 )
 
 _is_sqlite = settings.database_url.startswith("sqlite")
