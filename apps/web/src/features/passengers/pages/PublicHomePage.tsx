@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { SponsoredRoutesSection } from '../components/SponsoredRoutesSection';
 import { TripSearchPanel } from '../components/TripSearchPanel';
 
 const heroImages = Array.from(
@@ -89,6 +90,8 @@ export function PublicHomePage() {
           <TripSearchPanel isPublic />
         </div>
       </section>
+
+      <SponsoredRoutesSection />
 
       <section className="public-home__features" aria-labelledby="public-features-title">
         <div className="public-home__section-heading">
