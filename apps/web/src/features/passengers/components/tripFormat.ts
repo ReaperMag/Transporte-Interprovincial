@@ -89,3 +89,11 @@ export function getSeatLevel(availableSeats: number): 'low' | 'medium' | 'high' 
   if (availableSeats <= 15) return 'medium';
   return 'high';
 }
+
+/**
+ * Ruta de la selección de asientos del pasajero para un viaje. Es la única forma de
+ * `returnTo` que acepta el inicio de sesión, así que no lleva más parámetros.
+ */
+export function getSeatSelectionPath(trip: TripSearchResult): string {
+  return `/pasajero/viajes/${trip.tripId}/asientos?origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
+}
