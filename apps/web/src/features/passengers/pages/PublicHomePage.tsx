@@ -81,8 +81,6 @@ export function PublicHomePage() {
         </div>
       </section>
 
-      <SponsoredRoutesSection />
-
       <section
         id="buscar"
         className="public-home__search public-dashboard"
@@ -92,6 +90,8 @@ export function PublicHomePage() {
           <TripSearchPanel isPublic />
         </div>
       </section>
+
+      <SponsoredRoutesSection />
 
       <section className="public-home__features" aria-labelledby="public-features-title">
         <div className="public-home__section-heading">
