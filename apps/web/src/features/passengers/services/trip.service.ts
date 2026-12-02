@@ -109,11 +109,22 @@ export interface RoutePathPoint {
   inSegment: boolean;
 }
 
+export interface RoutePathSegment {
+  fromCityId: number;
+  toCityId: number;
+  /** Pares [latitud, longitud] del trazo entre los dos puntos. */
+  path: [number, number][];
+  /** True si sigue la carretera; false si es una línea recta de respaldo. */
+  isRoad: boolean;
+  inSegment: boolean;
+}
+
 export interface TripRoutePath {
   tripId: number;
   routeId: number;
   durationMinutes: number | null;
   points: RoutePathPoint[];
+  segments: RoutePathSegment[];
 }
 
 /** Recorrido de un viaje (origen, paradas y destino) para dibujarlo en el mapa. */

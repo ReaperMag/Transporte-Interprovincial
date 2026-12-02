@@ -41,7 +41,7 @@ export function TripRouteDetails({ tripId, isPublic }: { tripId: number; isPubli
     <div className="passenger-trip-details__body">
       {mappable.length >= 2 ? (
         <Suspense fallback={<p className="passenger-trip-details__message">Cargando mapa…</p>}>
-          <TripRouteMap points={mappable} />
+          <TripRouteMap points={mappable} segments={path.segments} />
         </Suspense>
       ) : (
         <p className="passenger-trip-details__message">
@@ -67,7 +67,9 @@ export function TripRouteDetails({ tripId, isPublic }: { tripId: number; isPubli
         </p>
       )}
       <p className="passenger-trip-details__note">
-        El trazo une las paradas en línea recta; no sigue la carretera.
+        {path.segments.length > 0 && path.segments.every((segment) => segment.isRoad)
+          ? 'El trazo sigue la carretera y es aproximado.'
+          : 'Algunos tramos se muestran en línea recta porque no se pudo calcular la carretera.'}
       </p>
     </div>
   );
