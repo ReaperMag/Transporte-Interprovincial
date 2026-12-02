@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
-from app.modules.advertising.card_validation import validate_simulated_mastercard
+from app.modules.advertising.card_validation import validate_simulated_card
 from app.modules.advertising.models import (
     AdvertisementStatus,
     AdvertisingPaymentMethod,
@@ -480,7 +480,7 @@ def process_simulated_payment(
     )
     payment.attempts.append(attempt)
 
-    if not validate_simulated_mastercard(card_number, expiry_date, security_code):
+    if not validate_simulated_card(card_number, expiry_date, security_code):
         payment.status = AdvertisingPaymentStatus.REJECTED
         attempt.status = AdvertisingPaymentStatus.REJECTED
         db.commit()
