@@ -40,20 +40,6 @@ body:has(.public-site) {
   letter-spacing: 0.06em;
 }
 
-.public-site__brand > span:first-child {
-  color: #e8ba74;
-  font-size: 1.8rem;
-}
-
-.public-site__brand small {
-  display: block;
-  margin-top: 3px;
-  color: #b7c8c9;
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
 .public-site__account {
   display: flex;
   align-items: center;

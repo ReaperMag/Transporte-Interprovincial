@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '../pages/LoginPage.css';
 import './LoginForm.css';
 import './AccountRecovery.css';
+import { BrandMark } from '../../../shared/components/BrandMark';
 
 interface AuthPageLayoutProps {
   titleId: string;
@@ -18,7 +19,7 @@ export function AuthPageLayout(props: AuthPageLayoutProps) {
   return (
     <main className="login-page">
       <aside className="login-page__intro" aria-hidden="true">
-        <p className="login-page__brand">TRANSPORTE INTERPROVINCIAL</p>
+        <BrandMark className="login-page__brand" />
         <p className="login-page__intro-kicker">{props.kicker}</p>
         <h2>{props.heading}</h2>
       </aside>
