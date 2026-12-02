@@ -321,8 +321,10 @@ Las rutas viven bajo `/api/v1`. Cada contratación cubre una ruta de una
 cooperativa. Solo se ofrecen rutas
 activas con viajes futuros que tengan asientos disponibles. La creación calcula
 el importe en el backend, guarda la tarifa diaria aplicada y crea un pago
-pendiente; la publicidad empieza cuando el flujo de pagos aprueba ese pago.
-No se reciben ni almacenan números de tarjeta o códigos de seguridad.
+pendiente. El pago simulado valida en el backend una Mastercard ficticia y
+activa la publicidad al aprobarse. El número, vencimiento y código de seguridad
+se reciben solo para validar la simulación; no se guardan ni se incluyen en
+respuestas o registros de intentos. No se conecta a una pasarela bancaria.
 
 | Método | Ruta | Quién la usa | Operación |
 | --- | --- | --- | --- |
@@ -330,19 +332,27 @@ No se reciben ni almacenan números de tarjeta o códigos de seguridad.
 | `GET` | `/cooperatives/me/advertising/slots` | Administrador de cooperativa | Consultar el límite y espacios disponibles |
 | `GET` | `/cooperatives/me/advertising/eligible-routes` | Administrador de cooperativa | Consultar rutas elegibles |
 | `POST` | `/cooperatives/me/advertising` | Administrador de cooperativa | Crear una contratación y pago pendiente |
+| `POST` | `/cooperatives/me/advertising/{id}/simulate-payment` | Administrador de cooperativa | Validar una tarjeta de prueba y activar o rechazar el pago |
 | `GET` | `/cooperatives/me/advertising` | Administrador de cooperativa | Consultar sus contrataciones |
 | `GET` | `/cooperatives/me/advertising/{id}` | Administrador de cooperativa | Consultar el estado de una contratación propia |
 | `GET` | `/advertising/active` | Público | Consultar publicidades vigentes para la página principal |
 | `POST` | `/admin/advertising/expire` | Administrador del sistema | Marcar publicidades vencidas; disponible para una tarea periódica |
+| `GET` | `/admin/advertising` | Administrador del sistema | Consultar y filtrar contrataciones, resumen e historial de pagos |
+| `PUT` | `/admin/advertising/slot-limit` | Administrador del sistema | Actualizar el límite global por cooperativa |
 
 Las rutas protegidas se derivan de la cooperativa autenticada. El cuerpo de
 creación solo acepta `routeId`, `durationDays` y `paymentMethod`; la tarifa,
-el importe, las fechas y los estados se determinan en el servidor. La tarifa y
-el límite se configuran mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`)
-y `ADVERTISING_MAX_SLOTS_PER_COOPERATIVE` (por defecto `5`). Cada contratación
-ocupa un espacio mientras está pendiente o activa; no se acumulan espacios entre
-periodos. La aprobación inicia el periodo por el número exacto de días
-contratados.
+el importe, las fechas y los estados se determinan en el servidor. La tarifa se
+configura mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`) y el límite
+inicial mediante `ADVERTISING_MAX_SLOTS_PER_COOPERATIVE` (por defecto `5`).
+Cada contratación ocupa un espacio mientras está pendiente o activa; no se
+acumulan espacios entre periodos. La aprobación inicia el periodo por el número
+exacto de días contratados. El límite se inicializa desde
+`ADVERTISING_MAX_SLOTS_PER_COOPERATIVE`
+cuando se crea la configuración persistente; después se cambia desde el panel
+administrativo. No se permite reducirlo por debajo del uso actual de una
+cooperativa. La interfaz de cooperativa está en `/cooperativa/publicidad` y el
+historial administrativo en `/admin/publicidad`.
 
 ## Notificaciones
 
