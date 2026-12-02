@@ -1,3 +1,4 @@
+from collections import deque
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
@@ -18,6 +19,9 @@ from app.modules.advertising.models import (
 from app.modules.cooperatives.models import Cooperative
 from app.modules.routes.models import Route
 from app.modules.trips.service import search_trips
+
+
+ADVERTISING_ROTATION_INTERVAL_SECONDS = 30
 
 
 class AdvertisementNotFoundError(Exception):
@@ -457,22 +461,58 @@ def get_advertisement(
     return _advertisement_read(advertisement)
 
 
-def active_advertisements(db: Session) -> list[dict]:
-    now = _now()
+def _rotate_advertisements(
+    advertisements: list[RouteAdvertisement],
+    now: datetime,
+) -> list[RouteAdvertisement]:
+    grouped: dict[int, deque[RouteAdvertisement]] = {}
+    for advertisement in sorted(
+        advertisements,
+        key=lambda item: (item.cooperative_id, item.id),
+    ):
+        grouped.setdefault(advertisement.cooperative_id, deque()).append(advertisement)
+
+    fairly_ordered: list[RouteAdvertisement] = []
+    cooperative_ids = sorted(grouped)
+    while any(grouped.values()):
+        for cooperative_id in cooperative_ids:
+            if grouped[cooperative_id]:
+                fairly_ordered.append(grouped[cooperative_id].popleft())
+
+    if len(fairly_ordered) < 2:
+        return fairly_ordered
+    interval = int(now.timestamp()) // ADVERTISING_ROTATION_INTERVAL_SECONDS
+    offset = interval % len(fairly_ordered)
+    return fairly_ordered[offset:] + fairly_ordered[:offset]
+
+
+def active_advertisements(
+    db: Session,
+    now: datetime | None = None,
+) -> list[dict]:
+    now = now or _now()
     expire_advertisements(db, now)
+    available_route_ids = set(_available_trip_counts(db, cooperative_id=None))
+    if not available_route_ids:
+        return []
+
     advertisements = db.scalars(
         _advertisement_query()
         .join(RouteAdvertisement.route)
         .join(RouteAdvertisement.cooperative)
+        .join(RouteAdvertisement.payment)
         .where(
             RouteAdvertisement.status == AdvertisementStatus.ACTIVE,
+            RouteAdvertisementPayment.status == AdvertisingPaymentStatus.APPROVED,
             RouteAdvertisement.starts_at <= now,
             RouteAdvertisement.expires_at > now,
+            RouteAdvertisement.route_id.in_(available_route_ids),
             Route.is_active.is_(True),
             Cooperative.is_active.is_(True),
         )
-        .order_by(RouteAdvertisement.created_at.desc())
+        .order_by(RouteAdvertisement.cooperative_id, RouteAdvertisement.id)
     ).unique().all()
+    advertisements = _rotate_advertisements(advertisements, now)
     return [
         {
             "id": advertisement.id,

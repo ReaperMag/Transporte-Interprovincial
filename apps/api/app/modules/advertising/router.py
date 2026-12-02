@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.csrf import validate_request_origin
@@ -175,7 +175,11 @@ def read_advertisement(
 )
 def read_active_advertisements(
     db: Annotated[Session, Depends(get_db)],
+    response: Response,
 ) -> list[dict]:
+    response.headers["X-Advertising-Rotation-Seconds"] = str(
+        service.ADVERTISING_ROTATION_INTERVAL_SECONDS
+    )
     return service.active_advertisements(db)
 
 

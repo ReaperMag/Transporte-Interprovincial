@@ -65,6 +65,7 @@ def search_public_trips(
     db: Annotated[Session, Depends(get_db)],
     origin_city_id: Annotated[int | None, Query(gt=0)] = None,
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
+    route_id: Annotated[int | None, Query(gt=0)] = None,
     travel_date: date | None = None,
 ):
     """
@@ -92,6 +93,7 @@ def search_public_trips(
         travel_date=start_date,
         end_date=end_date,
         include_past=True,
+        route_id=route_id,
     )
 
 
@@ -205,6 +207,7 @@ def search_available_trips(
     _: Annotated[Account, Depends(require_passenger)],
     origin_city_id: Annotated[int | None, Query(gt=0)] = None,
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
+    route_id: Annotated[int | None, Query(gt=0)] = None,
     travel_date: date | None = None,
     end_date: date | None = None,
     include_past: bool = False,
@@ -240,6 +243,7 @@ def search_available_trips(
         travel_date=travel_date,
         end_date=end_date,
         include_past=include_past,
+        route_id=route_id,
     )
 
 
