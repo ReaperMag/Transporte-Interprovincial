@@ -1,13 +1,29 @@
 from datetime import datetime, timedelta
 
+import pytest
 from sqlalchemy.orm import Session
 
+from app.modules.routes import road_geometry
 from app.modules.trips.models import Trip
 from app.modules.trips.service import ECUADOR_TIMEZONE, MAX_SEARCH_DAYS_AHEAD
 from test_reservations import ORIGIN, login, passenger, reservation_payload, scenario  # noqa: F401
 
 
 SEARCH_URL = "/api/v1/trips/search"
+
+
+@pytest.fixture(autouse=True)
+def road_service_calls(monkeypatch):
+    """Evita llamadas reales al servicio de rutas; devuelve un trazo con un punto intermedio."""
+    calls = []
+
+    def fake_fetch(start, end):
+        calls.append((start, end))
+        middle = ((start[0] + end[0]) / 2 + 0.1, (start[1] + end[1]) / 2)
+        return [start, middle, end]
+
+    monkeypatch.setattr(road_geometry, "fetch_road_path", fake_fetch)
+    return calls
 
 
 def test_guest_can_browse_and_filter_upcoming_trips(scenario):
@@ -152,3 +168,84 @@ def test_public_search_without_date_keeps_the_seven_day_window(scenario):
 
     assert response.status_code == 200, response.text
     assert [trip["tripId"] for trip in response.json()] == [data["trip_id"]]
+
+
+def test_route_path_lists_origin_stops_and_destination_with_coordinates(scenario):
+    client, _, data = scenario
+    url = f"/api/v1/trips/public/{data['trip_id']}/route-path"
+
+    response = client.get(url)
+
+    assert response.status_code == 200, response.text
+    points = response.json()["points"]
+    assert [(p["name"], p["kind"]) for p in points] == [
+        ("Quito", "origin"),
+        ("Latacunga", "stop"),
+        ("Ambato", "stop"),
+        ("Loja", "destination"),
+    ]
+    assert all(p["latitude"] is not None and p["longitude"] is not None for p in points)
+    assert all(p["inSegment"] for p in points)
+
+
+def test_route_path_marks_points_outside_the_searched_segment(scenario):
+    client, _, data = scenario
+
+    response = client.get(
+        f"/api/v1/trips/public/{data['trip_id']}/route-path",
+        params={"origin_city_id": data["latacunga"], "destination_city_id": data["ambato"]},
+    )
+
+    assert [p["inSegment"] for p in response.json()["points"]] == [False, True, True, False]
+
+
+def test_route_path_returns_404_for_unknown_trip_and_requires_login_for_private_url(scenario):
+    client, _, data = scenario
+
+    assert client.get("/api/v1/trips/public/999999/route-path").status_code == 404
+    assert client.get(f"/api/v1/trips/{data['trip_id']}/route-path").status_code == 401
+    login(client, "ana@example.com")
+    assert client.get(f"/api/v1/trips/{data['trip_id']}/route-path").status_code == 200
+
+
+def test_route_path_includes_road_segments_and_reuses_stored_ones(scenario, road_service_calls):
+    client, _, data = scenario
+    url = f"/api/v1/trips/public/{data['trip_id']}/route-path"
+
+    first = client.get(url).json()["segments"]
+
+    assert len(first) == 3
+    assert all(segment["isRoad"] and len(segment["path"]) == 3 for segment in first)
+    assert [(s["fromCityId"], s["toCityId"]) for s in first] == [
+        (data["quito"], data["latacunga"]),
+        (data["latacunga"], data["ambato"]),
+        (data["ambato"], data["loja"]),
+    ]
+    assert len(road_service_calls) == 3
+
+    # Los tramos ya guardados no se vuelven a pedir al servicio.
+    assert client.get(url).json()["segments"] == first
+    assert len(road_service_calls) == 3
+
+
+def test_route_path_falls_back_to_straight_lines_when_the_road_service_fails(
+    scenario, monkeypatch
+):
+    client, _, data = scenario
+    monkeypatch.setattr(road_geometry, "fetch_road_path", lambda start, end: None)
+
+    segments = client.get(f"/api/v1/trips/public/{data['trip_id']}/route-path").json()["segments"]
+
+    assert len(segments) == 3
+    assert all(not s["isRoad"] and len(s["path"]) == 2 for s in segments)
+
+
+def test_route_path_dims_segments_outside_the_searched_stretch(scenario):
+    client, _, data = scenario
+
+    segments = client.get(
+        f"/api/v1/trips/public/{data['trip_id']}/route-path",
+        params={"origin_city_id": data["latacunga"], "destination_city_id": data["ambato"]},
+    ).json()["segments"]
+
+    assert [s["inSegment"] for s in segments] == [False, True, False]

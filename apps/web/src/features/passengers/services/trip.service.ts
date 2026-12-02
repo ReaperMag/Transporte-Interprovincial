@@ -95,3 +95,47 @@ export async function searchPassengerTrips(
 
   return (await response.json()) as TripSearchResult[];
 }
+
+export interface RoutePathPoint {
+  cityId: number;
+  name: string;
+  province: string;
+  order: number;
+  kind: 'origin' | 'stop' | 'destination';
+  minutesFromOrigin: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  /** False si el punto queda fuera del tramo buscado. */
+  inSegment: boolean;
+}
+
+export interface RoutePathSegment {
+  fromCityId: number;
+  toCityId: number;
+  /** Pares [latitud, longitud] del trazo entre los dos puntos. */
+  path: [number, number][];
+  /** True si sigue la carretera; false si es una línea recta de respaldo. */
+  isRoad: boolean;
+  inSegment: boolean;
+}
+
+export interface TripRoutePath {
+  tripId: number;
+  routeId: number;
+  durationMinutes: number | null;
+  points: RoutePathPoint[];
+  segments: RoutePathSegment[];
+}
+
+/** Recorrido de un viaje (origen, paradas y destino) para dibujarlo en el mapa. */
+export async function getTripRoutePath(tripId: number, isPublic = false): Promise<TripRoutePath> {
+  const response = await fetch(`/api/v1/trips/${isPublic ? 'public/' : ''}${tripId}/route-path`, {
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(response.status, 'No se pudo cargar el recorrido del viaje.'));
+  }
+
+  return (await response.json()) as TripRoutePath;
+}
