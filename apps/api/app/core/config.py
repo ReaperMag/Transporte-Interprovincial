@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str | None = None
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = Field(
-        default=15,
+        default=480,
         gt=0,
     )
     # Configuración de la cookie de autenticación
