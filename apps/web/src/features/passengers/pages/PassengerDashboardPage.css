@@ -803,6 +803,67 @@
   margin-bottom: 16px;
 }
 
+.passenger-trip-summary:focus {
+  outline: none;
+}
+
+/* Barra inferior del viaje elegido en pantallas angostas. Se muestra solo mientras
+   el resumen (debajo de la lista) no está a la vista. */
+.passenger-trip-summary-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #e0ddd7;
+  background: #ffffff;
+  box-shadow: 0 -8px 24px rgba(20, 33, 43, 0.12);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.passenger-trip-summary-bar__info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.passenger-trip-summary-bar__info span {
+  overflow: hidden;
+  color: #55626d;
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passenger-trip-summary-bar__info strong {
+  color: #0e5a6b;
+  font-size: 0.98rem;
+}
+
+.passenger-trip-summary-bar__button {
+  flex: 0 0 auto;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #0e5a6b;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Espacio al final de la página para que la barra no tape el último contenido */
+body.has-trip-summary-bar {
+  padding-bottom: 76px;
+}
+
 /* Fila de viaje en anchos medianos: dos líneas de datos y las acciones a la derecha */
 @container (max-width: 959px) {
   .passenger-trip-row__main {

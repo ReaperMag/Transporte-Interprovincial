@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { TripSearchResult } from '../services/trip.service';
 import { ReserveTripLink } from './ReserveTripLink';
 import {
@@ -22,7 +23,13 @@ const MAX_TICKETS_PER_RESERVATION = 10;
  * Resumen del viaje elegido en la lista: detalles, precio de los boletos y total.
  * Sin viaje elegido muestra cómo empezar.
  */
-export function TripSummary({ trip }: { trip: TripSearchResult | null }) {
+interface TripSummaryProps {
+  trip: TripSearchResult | null;
+  /** El resumen va debajo de la lista (pantallas angostas): se ofrece una barra inferior. */
+  isStacked?: boolean;
+}
+
+export function TripSummary({ trip, isStacked = false }: TripSummaryProps) {
   if (!trip) {
     return (
       <div className="passenger-trip-summary passenger-trip-summary--empty">
@@ -32,10 +39,12 @@ export function TripSummary({ trip }: { trip: TripSearchResult | null }) {
   }
 
   // La clave reinicia el tipo de asiento y la cantidad al elegir otro viaje.
-  return <SelectedTripSummary key={trip.tripId} trip={trip} />;
+  return <SelectedTripSummary key={trip.tripId} trip={trip} isStacked={isStacked} />;
 }
 
-function SelectedTripSummary({ trip }: { trip: TripSearchResult }) {
+function SelectedTripSummary({ trip, isStacked }: { trip: TripSearchResult; isStacked: boolean }) {
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [isSummaryVisible, setIsSummaryVisible] = useState(false);
   const faresByPrice = [...trip.fares].sort((a, b) => Number(a.price) - Number(b.price));
   const [seatType, setSeatType] = useState(faresByPrice[0]?.seatType ?? '');
   const [tickets, setTickets] = useState(1);
@@ -47,11 +56,31 @@ function SelectedTripSummary({ trip }: { trip: TripSearchResult }) {
   const selectedFare = trip.fares.find((fare) => fare.seatType === seatType);
   const total = selectedFare && maxTickets > 0 ? Number(selectedFare.price) * tickets : null;
 
+  // La barra inferior solo hace falta mientras el resumen no se ve en pantalla.
+  useEffect(() => {
+    const summary = summaryRef.current;
+    if (!summary) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setIsSummaryVisible(entry.isIntersecting),
+    );
+    observer.observe(summary);
+    return () => observer.disconnect();
+  }, []);
+
+  const showBar = isStacked && !isSummaryVisible;
+
+  // Mientras la barra está visible, deja espacio al final de la página para no tapar nada.
+  useEffect(() => {
+    if (!showBar) return;
+    document.body.classList.add('has-trip-summary-bar');
+    return () => document.body.classList.remove('has-trip-summary-bar');
+  }, [showBar]);
+
   const departure = getDepartureParts(trip.departureAt);
   const arrival = getApproximateArrival(departure.time, trip.durationMinutes);
 
   return (
-    <div className="passenger-trip-summary">
+    <div className="passenger-trip-summary" ref={summaryRef} tabIndex={-1}>
       <p className="passenger-trip-summary__eyebrow">Resumen del viaje</p>
       <h3 className="passenger-trip-summary__route">
         {trip.originCityName} <span aria-hidden="true">➔</span> {trip.destinationCityName}
@@ -189,6 +218,29 @@ function SelectedTripSummary({ trip }: { trip: TripSearchResult }) {
           Continuar con la reserva
         </button>
       )}
+
+      {showBar &&
+        createPortal(
+          <div className="passenger-trip-summary-bar" role="region" aria-label="Viaje elegido">
+            <div className="passenger-trip-summary-bar__info">
+              <span>
+                {trip.originCityName} ➔ {trip.destinationCityName} · {departure.time}
+              </span>
+              {total !== null && <strong>Total estimado {formatPrice(total)}</strong>}
+            </div>
+            <button
+              type="button"
+              className="passenger-trip-summary-bar__button"
+              onClick={() => {
+                summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                summaryRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              Ver resumen
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
