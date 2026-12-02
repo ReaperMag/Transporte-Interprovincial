@@ -64,6 +64,8 @@ def create_vehicle_catalog_item(
         )
     except service.DuplicateCatalogItemError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ese nombre ya está registrado.") from exc
+    except service.InvalidCatalogNameError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
 @router.patch("/{kind}/{item_id}", response_model=CatalogItemRead)
@@ -88,6 +90,8 @@ def update_vehicle_catalog_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registro no encontrado.") from exc
     except service.DuplicateCatalogItemError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ese nombre ya está registrado.") from exc
+    except service.InvalidCatalogNameError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
 @router.delete("/{kind}/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
