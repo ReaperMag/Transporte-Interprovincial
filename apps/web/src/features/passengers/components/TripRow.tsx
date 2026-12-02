@@ -61,6 +61,30 @@ function isTripPast(trip: TripSearchResult): boolean {
   return !Number.isNaN(parsed) && parsed <= Date.now();
 }
 
+/**
+ * Hora de llegada aproximada (hh:mm) a partir de la hora de salida y la duración de la
+ * ruta. Indica cuántos días después llega si el viaje pasa la medianoche.
+ */
+function getApproximateArrival(
+  departureTime: string,
+  durationMinutes: number | null,
+): { time: string; extraDays: number } | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(departureTime);
+  if (!match || durationMinutes === null) return null;
+
+  const totalMinutes = Number(match[1]) * 60 + Number(match[2]) + durationMinutes;
+  const minutesOfDay = totalMinutes % (24 * 60);
+  const hours = String(Math.floor(minutesOfDay / 60)).padStart(2, '0');
+  const minutes = String(minutesOfDay % 60).padStart(2, '0');
+  return { time: `${hours}:${minutes}`, extraDays: Math.floor(totalMinutes / (24 * 60)) };
+}
+
+/** Tarifa más baja del viaje, para comparar los viajes de un vistazo. */
+function getLowestFare(fares: TripSearchResult['fares']): number | null {
+  const prices = fares.map((fare) => Number(fare.price)).filter((price) => !Number.isNaN(price));
+  return prices.length > 0 ? Math.min(...prices) : null;
+}
+
 /** Nivel de disponibilidad para colorear los asientos libres. */
 function getSeatLevel(availableSeats: number): 'low' | 'medium' | 'high' {
   if (availableSeats <= 5) return 'low';
@@ -98,6 +122,8 @@ function ReserveTripLink({ seatSelectionPath }: { seatSelectionPath: string }) {
 export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: boolean }) {
   const past = isTripPast(trip);
   const departure = getDepartureParts(trip.departureAt);
+  const arrival = getApproximateArrival(departure.time, trip.durationMinutes);
+  const lowestFare = getLowestFare(trip.fares);
   const seatsQuery = `origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
   const seatSelectionPath = `/pasajero/viajes/${trip.tripId}/asientos?${seatsQuery}`;
 
@@ -111,6 +137,16 @@ export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: 
           <span className="passenger-trip-row__label">Salida</span>
           <strong className="passenger-trip-row__time">{departure.time}</strong>
           <span className="passenger-trip-row__muted">{departure.date}</span>
+          {arrival && (
+            <span
+              className="passenger-trip-row__arrival"
+              title="Hora aproximada, calculada con la duración de la ruta"
+            >
+              Llegada ≈ {arrival.time}
+              {arrival.extraDays > 0 &&
+                ` (+${arrival.extraDays} ${arrival.extraDays === 1 ? 'día' : 'días'})`}
+            </span>
+          )}
           <span className="passenger-trip-row__muted">
             Duración: {formatDuration(trip.durationMinutes)}
           </span>
@@ -161,7 +197,12 @@ export function TripRow({ trip, isPublic }: { trip: TripSearchResult; isPublic: 
         </div>
 
         <div className="passenger-trip-row__cell passenger-trip-row__fares">
-          <span className="passenger-trip-row__label">Tarifas</span>
+          <span className="passenger-trip-row__label">Precio</span>
+          {lowestFare !== null && (
+            <strong className="passenger-trip-row__price">
+              <small>Desde</small> {formatPrice(lowestFare)}
+            </strong>
+          )}
           <div className="passenger-trip-row__fare-tags">
             {trip.fares.length > 0 ? (
               trip.fares.map((fare) => (

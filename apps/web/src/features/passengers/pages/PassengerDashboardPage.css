@@ -353,6 +353,30 @@
   color: #55626d;
 }
 
+.passenger-trip-row__arrival {
+  color: #14212b;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.passenger-trip-row__cell .passenger-trip-row__price {
+  color: #0e5a6b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.passenger-trip-row__price small {
+  color: #6a747d;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.passenger-trip-row--past .passenger-trip-row__price {
+  color: #55626d;
+}
+
 .passenger-trip-row__arrow {
   color: #9aa5b1;
   font-size: 0.9rem;
