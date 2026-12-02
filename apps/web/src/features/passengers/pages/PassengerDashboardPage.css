@@ -33,51 +33,6 @@
   max-width: 720px;
 }
 
-/* Accesos directos rápidos */
-.passenger-dashboard__quick-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-  margin-bottom: 32px;
-}
-
-.passenger-dashboard__quick-link {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #ffffff;
-  border: 1px solid #e2ded7;
-  border-radius: 12px;
-  text-decoration: none;
-  color: #14212b;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(20, 33, 43, 0.03);
-}
-
-.passenger-dashboard__quick-link:hover {
-  border-color: #0e5a6b;
-  box-shadow: 0 8px 20px rgba(14, 90, 107, 0.08);
-  transform: translateY(-1px);
-}
-
-.passenger-dashboard__quick-link span {
-  font-size: 1.6rem;
-}
-
-.passenger-dashboard__quick-link strong {
-  display: block;
-  font-size: 0.95rem;
-  color: #0e5a6b;
-}
-
-.passenger-dashboard__quick-link small {
-  display: block;
-  font-size: 0.75rem;
-  color: #6a747d;
-  margin-top: 2px;
-}
-
 /* Sección de Rutas */
 .passenger-dashboard__routes-section {
   background: #ffffff;
