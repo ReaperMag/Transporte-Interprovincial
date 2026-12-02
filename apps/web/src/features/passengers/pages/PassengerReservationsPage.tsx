@@ -284,11 +284,11 @@ export function PassengerReservationsPage() {
                   </p>
 
                   <p>
-                    <strong>Origen:</strong> Ciudad #{reservation.originCityId}
+                    <strong>Origen:</strong> {reservation.originCityName}
                   </p>
 
                   <p>
-                    <strong>Destino:</strong> Ciudad #{reservation.destinationCityId}
+                    <strong>Destino:</strong> {reservation.destinationCityName}
                   </p>
 
                   {reservation.expiresAt && (

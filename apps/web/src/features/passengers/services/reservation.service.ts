@@ -42,7 +42,9 @@ export interface ReservationRead {
   tripId: number;
   status: string;
   originCityId: number;
+  originCityName: string;
   destinationCityId: number;
+  destinationCityName: string;
   departureAt: string;
   expiresAt: string | null;
   total: string | number;
