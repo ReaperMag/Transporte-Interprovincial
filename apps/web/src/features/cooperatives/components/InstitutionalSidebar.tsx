@@ -117,6 +117,7 @@ export function InstitutionalSidebar({
 }: InstitutionalSidebarProps) {
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // La identidad solo se muestra cuando la cooperativa tiene un logo propio.
   const showLogo = Boolean(logoUrl && logoUrl !== failedLogoUrl);
   const initials =
     (accountEmail ?? '')
@@ -167,23 +168,21 @@ export function InstitutionalSidebar({
           </svg>
           <span className="institutional-sidebar__toggle-text">{panelLabel}</span>
         </button>
-        <div className="institutional-sidebar__brand" aria-label={brandLabel}>
-          <span className="institutional-sidebar__brand-icon" aria-hidden="true">
-            {showLogo ? (
+        {showLogo && (
+          <div className="institutional-sidebar__brand" aria-label={brandLabel}>
+            <span className="institutional-sidebar__brand-icon" aria-hidden="true">
               <img
                 src={logoUrl ?? undefined}
                 alt=""
                 onError={() => setFailedLogoUrl(logoUrl ?? null)}
               />
-            ) : (
-              '▰'
-            )}
-          </span>
-          <span className="institutional-sidebar__brand-copy">
-            <strong>{cooperativeName}</strong>
-            <small>{panelLabel}</small>
-          </span>
-        </div>
+            </span>
+            <span className="institutional-sidebar__brand-copy">
+              <strong>{cooperativeName}</strong>
+              <small>{panelLabel}</small>
+            </span>
+          </div>
+        )}
         <p className="institutional-sidebar__label">Área de trabajo</p>
         <nav className="institutional-sidebar__nav" aria-label={navigationLabel}>
           {sections.map(({ to, label, icon, end }) => (
