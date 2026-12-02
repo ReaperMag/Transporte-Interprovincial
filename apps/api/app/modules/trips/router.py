@@ -2,11 +2,13 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_account
 from app.core.permissions import require_office_staff
+from app.core.storage import resolve_upload
 from app.modules.accounts.models import Account, AccountType
 from app.modules.staff.models import Staff
 from app.modules.trips import service
@@ -15,6 +17,8 @@ from app.modules.trips.schemas import (
     TripRoutePath,
     TripSearchResult,
 )
+from app.modules.trips.models import Trip
+from app.modules.buses.models import Bus, BusPhoto
 
 
 router = APIRouter(
@@ -96,8 +100,15 @@ def _route_path_or_404(
     trip_id: int,
     origin_city_id: int | None,
     destination_city_id: int | None,
+    public_view: bool = False,
 ) -> TripRoutePath:
-    path = service.get_trip_route_path(db, trip_id, origin_city_id, destination_city_id)
+    path = service.get_trip_route_path(
+        db,
+        trip_id,
+        origin_city_id,
+        destination_city_id,
+        public_view=public_view,
+    )
     if path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -114,7 +125,49 @@ def get_public_trip_route_path(
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
 ):
     """Recorrido del viaje (origen, paradas y destino) para dibujarlo en un mapa."""
-    return _route_path_or_404(db, trip_id, origin_city_id, destination_city_id)
+    return _route_path_or_404(
+        db,
+        trip_id,
+        origin_city_id,
+        destination_city_id,
+        public_view=True,
+    )
+
+
+def _get_trip_bus_photo(db: Session, trip_id: int, photo_id: int) -> BusPhoto:
+    trip = db.get(Trip, trip_id)
+    if trip is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Viaje no encontrado.")
+    bus = db.get(Bus, trip.bus_id)
+    if bus is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bus no encontrado.")
+    photo = next((item for item in bus.photos if item.id == photo_id), None)
+    if photo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Foto no encontrada.")
+    return photo
+
+
+@router.get("/public/{trip_id}/bus/photos/{photo_id}")
+def get_public_trip_bus_photo(trip_id: int, photo_id: int, db: Annotated[Session, Depends(get_db)]):
+    photo = _get_trip_bus_photo(db, trip_id, photo_id)
+    try:
+        return FileResponse(resolve_upload(photo.file_path))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Foto no encontrada.") from None
+
+
+@router.get("/{trip_id}/bus/photos/{photo_id}")
+def get_trip_bus_photo(
+    trip_id: int,
+    photo_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[Account, Depends(require_passenger)],
+):
+    photo = _get_trip_bus_photo(db, trip_id, photo_id)
+    try:
+        return FileResponse(resolve_upload(photo.file_path))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Foto no encontrada.") from None
 
 
 @router.get("/{trip_id}/route-path", response_model=TripRoutePath)
