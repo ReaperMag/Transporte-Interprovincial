@@ -37,9 +37,13 @@ function statusName(value: string): string {
   }[value] ?? value;
 }
 
+function assignmentsFor(overview: AdminAdvertisingOverview | null) {
+  return Array.isArray(overview?.assignments) ? overview.assignments : [];
+}
+
 function assignmentDraftsFor(overview: AdminAdvertisingOverview): Record<number, string> {
   return Object.fromEntries(
-    overview.assignments.map((item) => [item.cooperativeId, String(item.assignedSlots)]),
+    assignmentsFor(overview).map((item) => [item.cooperativeId, String(item.assignedSlots)]),
   );
 }
 
@@ -121,7 +125,7 @@ export function AdvertisingAdminPage() {
       const result = await getAdminAdvertising(filters);
       setOverview(result);
       setAssignmentDrafts(assignmentDraftsFor(result));
-      const savedAssignment = result.assignments.find(
+      const savedAssignment = assignmentsFor(result).find(
         (item) => item.cooperativeId === cooperativeId,
       );
       setNotice(
@@ -136,9 +140,10 @@ export function AdvertisingAdminPage() {
     }
   }
 
-  const matchingAssignments = overview?.assignments.filter((item) =>
+  const hasAssignmentData = Array.isArray(overview?.assignments);
+  const matchingAssignments = assignmentsFor(overview).filter((item) =>
     item.cooperativeName.toLocaleLowerCase('es').includes(assignmentSearch.trim().toLocaleLowerCase('es')),
-  ) ?? [];
+  );
 
   return (
     <section className="advertising-admin" aria-labelledby="advertising-admin-title">
@@ -177,7 +182,11 @@ export function AdvertisingAdminPage() {
                 />
               </label>
             </div>
-            {matchingAssignments.length === 0 ? (
+            {!hasAssignmentData ? (
+              <p className="advertising-admin__empty" role="alert">
+                La API no devolvió las asignaciones publicitarias. Verifica que esté actualizada y vuelve a cargar.
+              </p>
+            ) : matchingAssignments.length === 0 ? (
               <p className="advertising-admin__empty">No se encontraron cooperativas.</p>
             ) : (
               <div className="advertising-admin__table-wrap">
