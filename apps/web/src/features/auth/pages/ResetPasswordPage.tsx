@@ -102,7 +102,6 @@ export function ResetPasswordPage() {
       title="Nueva contraseña"
       description="Ingresa el código que enviamos a tu correo y elige una nueva contraseña."
       kicker="Recuperar acceso"
-      heading="Vuelve a tu cuenta en pocos pasos."
     >
       {successMessage ? (
         <div className="login-form">
