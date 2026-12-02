@@ -283,11 +283,61 @@
   font-weight: 700;
 }
 
+.cooperative-advertising__route-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.cooperative-advertising__search {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: #38475a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cooperative-advertising__search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #cdd5dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #172436;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.cooperative-advertising__search input:focus {
+  border-color: var(--coop-primary);
+  outline: 3px solid color-mix(in srgb, var(--coop-primary) 18%, transparent);
+}
+
+.cooperative-advertising__result-count {
+  margin: 0;
+  padding-bottom: 11px;
+  color: #657184;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .cooperative-advertising__route-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  align-content: start;
   gap: 13px;
-  margin-top: 20px;
+  max-height: min(68vh, 700px);
+  margin-top: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px 5px 8px 2px;
+  scrollbar-gutter: stable;
 }
 
 .cooperative-advertising__route-card {
@@ -299,7 +349,10 @@
   border: 1px solid #e0e7e9;
   border-radius: 14px;
   background: linear-gradient(155deg, #fff 55%, #f5faf9);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
 }
 
 .cooperative-advertising__route-card:hover {
@@ -466,7 +519,12 @@
 .cooperative-advertising__history-list {
   display: grid;
   gap: 11px;
-  margin-top: 18px;
+  max-height: min(72vh, 760px);
+  margin-top: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px 5px 8px 2px;
+  scrollbar-gutter: stable;
 }
 
 .cooperative-advertising__history-filters {
@@ -477,6 +535,9 @@
 }
 
 .cooperative-advertising__history-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 10px;
   border: 1px solid #e0e6e8;
   border-radius: 999px;
@@ -488,10 +549,41 @@
   font-weight: 700;
 }
 
+.cooperative-advertising__filter-count {
+  display: grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #f0f2f4;
+  color: #647184;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
 .cooperative-advertising__history-filters button.is-selected {
   border-color: var(--coop-primary);
   background: #eaf2f3;
   color: var(--coop-primary);
+}
+
+.cooperative-advertising__history-filters
+  button.is-selected
+  .cooperative-advertising__filter-count {
+  background: #fff;
+  color: var(--coop-primary);
+}
+
+.cooperative-advertising__history-search {
+  max-width: 420px;
+  margin-top: 16px;
+}
+
+.cooperative-advertising__history-search + .cooperative-advertising__result-count {
+  margin-top: 10px;
+  padding-bottom: 0;
 }
 
 .cooperative-advertising__advertisement {
@@ -687,6 +779,24 @@
 
   .cooperative-advertising__route-grid {
     grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .cooperative-advertising__history-list {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .cooperative-advertising__route-tools {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .cooperative-advertising__result-count {
+    padding-bottom: 0;
   }
 
   .cooperative-advertising__confirmation dl div {
