@@ -37,6 +37,7 @@ from app.modules.auth.service import (
     reset_password,
     verify_email,
 )
+from app.modules.auth.tokens import create_access_token
 from app.modules.auth.verification import InvalidVerificationCodeError
 from app.modules.passengers.linking import PassengerLinkError
 from app.modules.roles_permissions.seed import (
@@ -319,6 +320,37 @@ def get_me(
 
     response.headers["Cache-Control"] = "no-store"
 
+    return LoginResponse(
+        accountId=account.id,
+        email=account.email,
+        accountType=_account_type_for_response(account),
+    )
+
+
+@router.post(
+    "/refresh",
+    response_model=LoginResponse,
+)
+def refresh_session(
+    response: Response,
+    account: Annotated[Account, Depends(get_current_account)],
+    _: Annotated[None, Depends(validate_request_origin)],
+) -> LoginResponse:
+    """Renueva la cookie JWT sin cambiar la cuenta autenticada."""
+    access_token = create_access_token(
+        account_id=account.id,
+        account_type=account.account_type.value,
+    )
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=access_token,
+        max_age=settings.jwt_access_token_expire_minutes * 60,
+        path=settings.auth_cookie_path,
+        secure=settings.auth_cookie_secure,
+        httponly=True,
+        samesite=settings.auth_cookie_samesite,
+    )
+    response.headers["Cache-Control"] = "no-store"
     return LoginResponse(
         accountId=account.id,
         email=account.email,
