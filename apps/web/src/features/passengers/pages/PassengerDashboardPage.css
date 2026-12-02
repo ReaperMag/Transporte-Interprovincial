@@ -515,4 +515,23 @@
   .passenger-dashboard__trip-list {
     grid-template-columns: 1fr;
   }
+  /* El calendario ocupa todo el ancho y deja botones cómodos para el dedo */
+  .passenger-dashboard__date-picker {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .passenger-dashboard__date-controls {
+    width: 100%;
+  }
+  .passenger-dashboard__date-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 1rem;
+  }
+  .passenger-dashboard__date-step {
+    flex: 0 0 44px;
+    height: 44px;
+  }
 }
