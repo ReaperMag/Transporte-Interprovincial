@@ -16,6 +16,13 @@ def test_guest_can_browse_and_filter_upcoming_trips(scenario):
 
     assert response.status_code == 200
     assert [trip["tripId"] for trip in response.json()] == [data["trip_id"]]
+    assert [
+        trip["tripId"]
+        for trip in client.get(
+            "/api/v1/trips/public/search",
+            params={"route_id": data["route_id"]},
+        ).json()
+    ] == [data["trip_id"]]
     assert client.get("/api/v1/trips/public/cities").status_code == 200
     assert client.get(
         "/api/v1/trips/public/search",
@@ -24,6 +31,10 @@ def test_guest_can_browse_and_filter_upcoming_trips(scenario):
     assert client.get(
         "/api/v1/trips/public/search",
         params={"origin_city_id": data["quito"], "destination_city_id": data["quito"]},
+    ).status_code == 422
+    assert client.get(
+        "/api/v1/trips/public/search",
+        params={"route_id": 0},
     ).status_code == 422
     assert client.get(SEARCH_URL).status_code == 401
     assert client.post(
@@ -60,6 +71,8 @@ def test_each_filter_narrows_the_results(scenario):
 
     assert found(origin_city_id=data["quito"]) == [data["trip_id"]]
     assert found(destination_city_id=data["loja"]) == [data["trip_id"]]
+    assert found(route_id=data["route_id"]) == [data["trip_id"]]
+    assert found(route_id=data["route_id"] + 1) == []
     assert found(travel_date=tomorrow) == [data["trip_id"]]
     assert found(
         origin_city_id=data["quito"], destination_city_id=data["loja"], travel_date=tomorrow

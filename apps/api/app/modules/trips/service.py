@@ -136,6 +136,7 @@ def search_trips(
     end_date: date | None = None,
     include_past: bool = False,
     cooperative_id: int | None = None,
+    route_id: int | None = None,
 ) -> list[TripSearchResult]:
     """
     Busca los viajes programados.
@@ -275,6 +276,8 @@ def search_trips(
         statement = statement.where(Route.origin_city_id == origin_city_id)
     if destination_city_id is not None:
         statement = statement.where(Route.destination_city_id == destination_city_id)
+    if route_id is not None:
+        statement = statement.where(Route.id == route_id)
 
     rows = db.execute(statement).all()
 
