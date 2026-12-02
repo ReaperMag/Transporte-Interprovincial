@@ -10,7 +10,10 @@ from app.core.bootstrap import ensure_initial_admin, initialize_roles
 from app.core.config import settings
 from app.core.database import SessionLocal, init_db
 from app.modules.routes.geographic_service import ensure_geographic_catalog
-from app.modules.vehicle_catalog.service import ensure_vehicle_catalog
+from app.modules.vehicle_catalog.service import (
+    ensure_vehicle_catalog,
+    normalize_bodywork_brand_names,
+)
 
 
 # Muestra en consola los mensajes de la aplicación (por ejemplo, los correos
@@ -29,6 +32,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         initialize_roles(db)
         if initialize_database:
             ensure_geographic_catalog(db)
+            # Primero se limpian los nombres guardados para que la carga del
+            # catálogo no cree duplicados con los nombres nuevos (issue #105).
+            normalize_bodywork_brand_names(db)
             ensure_vehicle_catalog(db)
         ensure_initial_admin(db)
     yield

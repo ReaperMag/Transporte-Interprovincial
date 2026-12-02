@@ -1,9 +1,10 @@
 from unicodedata import combining, normalize
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.modules.buses.models import Bus
 from app.modules.vehicle_catalog.catalog_data import (
     BODYWORK_BRANDS,
     BODYWORK_LOCATIONS,
@@ -27,6 +28,78 @@ def _normalize_name(value: str) -> str:
     return " ".join(
         "".join(character for character in decomposed if not combining(character)).split()
     )
+
+
+# Palabra que antes se repetía al inicio de todas las marcas de carrocería (issue #105).
+_BODYWORK_PREFIX = "carrocerias"
+
+
+def strip_bodywork_prefix(name: str) -> str:
+    """
+    Quita la palabra «Carrocerías» del inicio del nombre de una marca de carrocería.
+
+    Solo considera el plural, sin distinguir mayúsculas ni tildes, para no alterar
+    nombres como «Carrocería de prueba». Devuelve una cadena vacía si el nombre era
+    solo esa palabra.
+    """
+    words = name.split(maxsplit=1)
+    if words and _normalize_name(words[0]) == _BODYWORK_PREFIX:
+        return words[1].strip() if len(words) > 1 else ""
+    return name.strip()
+
+
+def normalize_bodywork_brand_names(db: Session) -> int:
+    """
+    Quita «Carrocerías» del nombre de las marcas de carrocería ya guardadas.
+
+    Se ejecuta al iniciar, antes de cargar el catálogo, para que las marcas
+    precargadas con el nombre limpio no se creen duplicadas. Si ya existe una marca
+    con el nombre limpio, se le pasan los buses y se elimina la marca con el prefijo.
+    El nombre histórico de los buses (body_brand) se actualiza cuando coincide
+    exactamente con el nombre anterior. Es idempotente.
+    """
+    brands = list(db.scalars(select(BodyworkBrand)))
+    by_normalized_name = {brand.normalized_name: brand for brand in brands}
+    changed = 0
+
+    for brand in brands:
+        clean_name = strip_bodywork_prefix(brand.name)
+        if not clean_name or clean_name == brand.name:
+            continue
+
+        previous_name = brand.name
+        clean_normalized = _normalize_name(clean_name)
+        existing = by_normalized_name.get(clean_normalized)
+
+        if existing is not None and existing.id != brand.id:
+            # Ya hay una marca con el nombre limpio: se conservan sus datos y se
+            # completan los que le falten con los de la marca que se elimina.
+            db.execute(
+                update(Bus)
+                .where(Bus.bodywork_brand_id == brand.id)
+                .values(bodywork_brand_id=existing.id)
+            )
+            existing.location = existing.location or brand.location
+            existing.image_url = existing.image_url or brand.image_url
+            by_normalized_name.pop(brand.normalized_name, None)
+            db.delete(brand)
+            db.flush()
+            final_name = existing.name
+        else:
+            by_normalized_name.pop(brand.normalized_name, None)
+            brand.name = clean_name
+            brand.normalized_name = clean_normalized
+            by_normalized_name[clean_normalized] = brand
+            final_name = clean_name
+
+        db.execute(
+            update(Bus).where(Bus.body_brand == previous_name).values(body_brand=final_name)
+        )
+        changed += 1
+
+    if changed:
+        db.commit()
+    return changed
 
 
 def _create_item(
