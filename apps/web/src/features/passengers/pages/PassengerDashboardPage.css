@@ -486,11 +486,13 @@
   line-height: 1.4;
 }
 
-/* Fila de viaje. El área «main» lleva las columnas; debajo se podrá agregar
-   el área «details» para el «ver más» con los datos del bus. */
+/* Fila de viaje. El área «main» lleva las columnas; debajo, el área «details»
+   (el «Ver más») muestra el mapa del recorrido. */
 .passenger-trip-row {
   display: grid;
-  grid-template-areas: 'main';
+  grid-template-areas:
+    'main'
+    'details';
   background: #ffffff;
   border: 1px solid #e0ddd7;
   border-radius: 14px;
@@ -740,6 +742,88 @@
 
 .passenger-trip-row__button--primary:hover {
   background: #093c47;
+}
+
+.passenger-trip-row__button--secondary {
+  background: #ffffff;
+  color: #0e5a6b;
+  border: 1px solid #0e5a6b;
+}
+
+.passenger-trip-row__button--secondary:hover {
+  background: #eef5f6;
+}
+
+/* Área «details»: mapa del recorrido y lista de paradas */
+.passenger-trip-row__details {
+  grid-area: details;
+  border-top: 1px solid #e5e3de;
+  padding: 16px;
+  cursor: default;
+}
+
+.passenger-trip-details__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.passenger-trip-map {
+  height: 340px;
+  border-radius: 10px;
+  z-index: 0;
+}
+
+.passenger-trip-details__stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.passenger-trip-details__stops li {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 3px solid #0e5a6b;
+}
+
+.passenger-trip-details__stop--origin {
+  border-left-color: #2e8b57 !important;
+}
+
+.passenger-trip-details__stop--destination {
+  border-left-color: #c0392b !important;
+}
+
+.passenger-trip-details__stop-kind {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7d8790;
+}
+
+.passenger-trip-details__message,
+.passenger-trip-details__note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #5c6770;
+}
+
+.passenger-trip-details__note {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .passenger-trip-details__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .passenger-trip-map {
+    height: 260px;
+  }
 }
 
 /* «Reservar» del buscador público: lleva a iniciar sesión si no hay cuenta */

@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Numeric,
+    Text,
     String,
     UniqueConstraint,
     false,
@@ -95,3 +96,14 @@ class Fare(BaseModel):
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
 
     route: Mapped[Route] = relationship(back_populates="fares")
+
+
+class RouteSegmentGeometry(BaseModel):
+    """Trazo por carretera entre dos puntos, guardado para no consultarlo cada vez."""
+
+    __tablename__ = "route_segment_geometries"
+
+    # "lat,lng;lat,lng" del inicio y el fin, redondeados a 4 decimales
+    key: Mapped[str] = mapped_column(String(80), unique=True)
+    # JSON con la lista de pares [latitud, longitud]
+    path: Mapped[str] = mapped_column(Text)

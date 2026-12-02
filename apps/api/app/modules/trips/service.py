@@ -11,6 +11,8 @@ from app.modules.reservations.models import (
     ReservationSeat,
     ReservationStatus,
 )
+from app.modules.routes.ecuador_coordinates import find_coordinates
+from app.modules.routes.road_geometry import get_road_paths
 from app.modules.routes.models import City, Fare, Route, RouteStop
 from app.modules.schedules.models import (
     Frequency,
@@ -21,7 +23,10 @@ from app.modules.tickets.models import Ticket, TicketStatus
 from app.modules.trips.models import Trip, TripStatus
 from app.modules.trips.schemas import (
     CityOption,
+    RoutePathPoint,
+    RoutePathSegment,
     TripFareOption,
+    TripRoutePath,
     TripSearchResult,
 )
 
@@ -377,3 +382,99 @@ def search_trips(
             )
 
     return list(results.values())
+
+def get_trip_route_path(
+    db: Session,
+    trip_id: int,
+    origin_city_id: int | None = None,
+    destination_city_id: int | None = None,
+) -> TripRoutePath | None:
+    """
+    Devuelve el recorrido de un viaje programado: origen, paradas y destino en orden.
+
+    Cada punto lleva sus coordenadas aproximadas (None si no se conocen). Si se
+    indican origen y destino, los puntos fuera de ese tramo salen con
+    inSegment=False. Devuelve None si el viaje no existe o no está visible.
+    """
+    row = db.execute(
+        select(Trip, Route)
+        .join(Frequency, Trip.frequency_id == Frequency.id)
+        .join(Route, Frequency.route_id == Route.id)
+        .join(Cooperative, Trip.cooperative_id == Cooperative.id)
+        .outerjoin(
+            RouteSheet,
+            and_(
+                Trip.route_sheet_id == RouteSheet.id,
+                RouteSheet.cooperative_id == Trip.cooperative_id,
+            ),
+        )
+        .where(
+            Trip.id == trip_id,
+            Trip.status == TripStatus.SCHEDULED,
+            Frequency.is_active.is_(True),
+            Route.is_active.is_(True),
+            Cooperative.is_active.is_(True),
+            Trip.cooperative_id == Route.cooperative_id,
+            or_(
+                Trip.route_sheet_id.is_(None),
+                RouteSheet.status == RouteSheetStatus.PUBLISHED,
+            ),
+        )
+    ).first()
+    if row is None:
+        return None
+    _, route = row
+
+    ordered = [(route.origin_city, "origin", 0, None)]
+    ordered += [
+        (stop.city, "stop", index, stop.minutes_from_origin)
+        for index, stop in enumerate(sorted(route.stops, key=lambda s: s.stop_order), start=1)
+    ]
+    ordered.append((route.destination_city, "destination", len(ordered), route.duration_minutes))
+
+    city_ids = [city.id for city, *_ in ordered]
+    start = city_ids.index(origin_city_id) if origin_city_id in city_ids else None
+    end = city_ids.index(destination_city_id) if destination_city_id in city_ids else None
+    has_segment = start is not None and end is not None and start < end
+
+    points = []
+    for position, (city, kind, order, minutes) in enumerate(ordered):
+        coordinates = find_coordinates(city.name, city.province, city.canton)
+        points.append(
+            RoutePathPoint(
+                cityId=city.id,
+                name=city.name,
+                province=city.province,
+                order=order,
+                kind=kind,
+                minutesFromOrigin=minutes if kind != "origin" else 0,
+                latitude=coordinates[0] if coordinates else None,
+                longitude=coordinates[1] if coordinates else None,
+                inSegment=(start <= position <= end) if has_segment else True,
+            )
+        )
+
+    # Tramos entre puntos consecutivos que tienen coordenadas, por carretera si se puede.
+    located = [point for point in points if point.latitude is not None]
+    pairs = [
+        ((a.latitude, a.longitude), (b.latitude, b.longitude))
+        for a, b in zip(located, located[1:])
+    ]
+    road_paths = get_road_paths(db, pairs) if pairs else []
+    segments = [
+        RoutePathSegment(
+            fromCityId=a.cityId,
+            toCityId=b.cityId,
+            path=road_path or list(pair),
+            isRoad=road_path is not None,
+            inSegment=a.inSegment and b.inSegment,
+        )
+        for (a, b), pair, road_path in zip(zip(located, located[1:]), pairs, road_paths)
+    ]
+    return TripRoutePath(
+        tripId=trip_id,
+        routeId=route.id,
+        durationMinutes=route.duration_minutes,
+        points=points,
+        segments=segments,
+    )
