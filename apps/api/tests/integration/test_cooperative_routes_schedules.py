@@ -335,6 +335,91 @@ def test_published_route_sheet_frequency_appears_in_passenger_trip_search(test_e
     assert all(trip["fares"] for trip in search.json())
 
 
+def test_bus_staff_sees_trips_from_published_route_sheet_for_assigned_bus(test_environment):
+    client, engine = test_environment
+    cooperative = create_cooperative_account(engine)
+    assert login(client).status_code == 200
+    group_id, bus_ids = create_group_and_buses(engine, cooperative.id)
+    quito_id = create_city(client, "Quito", "Pichincha")
+    ambato_id = create_city(client, "Ambato", "Tungurahua")
+    quito_ambato = create_route(
+        client, quito_id, ambato_id, group_id=group_id, duration=180
+    )
+    ambato_quito = create_route(
+        client, ambato_id, quito_id, group_id=group_id, duration=180
+    )
+    morning = create_frequency(client, quito_ambato["id"], group_id, "08:00")
+    afternoon = create_frequency(client, ambato_quito["id"], group_id, "12:00")
+    service_date = date.today() + timedelta(days=1)
+
+    saved = client.put(
+        f"{PLANNING_URL}/route-sheets",
+        json={
+            "busGroupId": group_id,
+            "serviceDate": service_date.isoformat(),
+            "assignments": [
+                {"frequencyId": morning["id"], "busId": bus_ids[0]},
+                {"frequencyId": afternoon["id"], "busId": bus_ids[1]},
+            ],
+            "startingLocations": [
+                {"busId": bus_ids[0], "cityId": quito_id},
+                {"busId": bus_ids[1], "cityId": ambato_id},
+            ],
+        },
+        headers={"Origin": settings.frontend_origin},
+    )
+    assert saved.status_code == 200, saved.text
+    published = client.post(
+        f"{PLANNING_URL}/route-sheets/{saved.json()['id']}/publish",
+        headers={"Origin": settings.frontend_origin},
+    )
+    assert published.status_code == 200, published.text
+
+    with Session(engine) as db:
+        published_trips = db.scalars(
+            select(Trip).where(Trip.route_sheet_id == saved.json()["id"])
+        ).all()
+        trip_by_bus = {trip.bus_id: trip.id for trip in published_trips}
+    assert set(trip_by_bus) == set(bus_ids)
+
+    staff_password = "ClaveSegura123!"
+    created_staff = client.post(
+        "/api/v1/cooperatives/me/bus-staff",
+        json={
+            "firstName": "Carlos",
+            "lastName": "Conductor",
+            "idNumber": "1711111110",
+            "email": "conductor-plan@example.com",
+            "phone": "0999999999",
+            "assignedBusId": bus_ids[0],
+            "password": staff_password,
+            "confirmPassword": staff_password,
+        },
+        headers={"Origin": settings.frontend_origin},
+    )
+    assert created_staff.status_code == 201, created_staff.text
+
+    staff_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "conductor-plan@example.com", "password": staff_password},
+        headers={"Origin": settings.frontend_origin},
+    )
+    assert staff_login.status_code == 200, staff_login.text
+    profile = client.get("/api/v1/bus-staff/me")
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["cooperativeId"] == cooperative.id
+    assert profile.json()["assignedBus"]["id"] == bus_ids[0]
+
+    trips = client.get("/api/v1/bus-staff/trips")
+    assert trips.status_code == 200, trips.text
+    assert [trip["id"] for trip in trips.json()] == [trip_by_bus[bus_ids[0]]]
+    assert trips.json()[0]["originCityName"] == "Quito"
+    assert trips.json()[0]["destinationCityName"] == "Ambato"
+    detail = client.get(f"/api/v1/bus-staff/trips/{trip_by_bus[bus_ids[0]]}")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["busNumber"] == "01"
+
+
 def test_route_frequencies_must_share_one_bus_group(test_environment):
     client, engine = test_environment
     cooperative = create_cooperative_account(engine)
