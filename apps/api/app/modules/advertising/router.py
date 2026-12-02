@@ -138,7 +138,10 @@ def pay_advertisement(
     except service.InvalidSimulatedPaymentError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Los datos de la tarjeta de prueba no son válidos. Revísalos e inténtalo nuevamente.",
+            detail=(
+                "Los datos de la tarjeta de prueba no son válidos. Solo se aceptan "
+                "Visa y Mastercard. Revísalos e inténtalo nuevamente."
+            ),
         ) from exc
 
 

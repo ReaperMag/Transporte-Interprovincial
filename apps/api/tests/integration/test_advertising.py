@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import create_engine, delete, event, select, text
 from sqlalchemy.orm import Session
 
@@ -390,7 +391,10 @@ def test_approval_sets_start_and_expiration_from_approval_time(scenario):
     assert active_response.headers["X-Advertising-Rotation-Seconds"] == "30"
 
 
-def test_valid_simulated_payment_activates_advertisement_transactionally(scenario):
+@pytest.mark.parametrize("card_number", ("5555555555554444", "4111111111111111"))
+def test_valid_simulated_payment_activates_advertisement_transactionally(
+    scenario, card_number
+):
     client, engine, data = scenario
     cooperative_id = cooperative_id_for_route(engine, data["route_id"])
     create_cooperative_admin(engine, cooperative_id, "pago-aprobado@example.com")
@@ -398,10 +402,10 @@ def test_valid_simulated_payment_activates_advertisement_transactionally(scenari
     created = create_advertisement(client, data["route_id"], duration_days=7)
     assert created.status_code == 201, created.text
 
-    paid = pay_advertisement(client, created.json()["id"])
+    paid = pay_advertisement(client, created.json()["id"], card_number=card_number)
 
     assert paid.status_code == 200, paid.text
-    assert "5555555555554444" not in paid.text
+    assert card_number not in paid.text
     assert '"123"' not in paid.text
     advertisement = paid.json()
     assert advertisement["status"] == "active"

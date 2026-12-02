@@ -29,13 +29,19 @@ const emptyPayment: PaymentForm = {
   securityCode: '',
 };
 
-function isValidCardNumber(value: string): boolean {
+function isVisaNumber(value: string): boolean {
+  return /^4([0-9]{12}|[0-9]{15}|[0-9]{18})$/.test(value);
+}
+
+function isMastercardNumber(value: string): boolean {
   if (!/^[0-9]{16}$/.test(value)) return false;
   const firstTwo = Number(value.slice(0, 2));
   const firstFour = Number(value.slice(0, 4));
-  if (!((firstTwo >= 51 && firstTwo <= 55) || (firstFour >= 2221 && firstFour <= 2720))) {
-    return false;
-  }
+  return (firstTwo >= 51 && firstTwo <= 55) || (firstFour >= 2221 && firstFour <= 2720);
+}
+
+function isValidCardNumber(value: string): boolean {
+  if (!isVisaNumber(value) && !isMastercardNumber(value)) return false;
   const checksum = [...value]
     .reverse()
     .map(Number)
@@ -480,7 +486,7 @@ export function CooperativeAdvertisingPage() {
                     Simulación únicamente. No introduzcas datos de una tarjeta real.
                   </p>
                   <p className="cooperative-advertising__test-hint">
-                    Datos ficticios: Mastercard 5555555555554444 · código 123.
+                    Datos ficticios: Visa 4111111111111111 o Mastercard 5555555555554444 · código 123.
                   </p>
                   <button
                     className="cooperative-advertising__test-fill"
@@ -494,7 +500,7 @@ export function CooperativeAdvertisingPage() {
                     Usar datos ficticios de prueba
                   </button>
                   <label>
-                    Número Mastercard ficticio
+                    Número de tarjeta ficticia (Visa o Mastercard)
                     <input
                       autoComplete="off"
                       inputMode="numeric"
@@ -503,7 +509,7 @@ export function CooperativeAdvertisingPage() {
                     />
                     {paymentForm.cardNumber && !isValidCardNumber(paymentForm.cardNumber) && (
                       <small className="cooperative-advertising__field-hint">
-                        Debe ser una Mastercard ficticia de 16 dígitos con checksum válido.
+                        Debe ser una Visa o Mastercard ficticia con un número válido.
                       </small>
                     )}
                   </label>

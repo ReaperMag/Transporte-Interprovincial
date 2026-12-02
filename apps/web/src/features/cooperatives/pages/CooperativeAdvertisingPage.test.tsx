@@ -141,6 +141,35 @@ describe('CooperativeAdvertisingPage route organization', () => {
     expect(container.textContent).not.toContain('Quito → Loja');
   });
 
+  it.each([
+    ['4111111111111111', true],
+    ['4222222222222', true],
+    ['5555555555554444', true],
+    ['4111111111111112', false],
+    ['378282246310005', false],
+    ['6011111111111117', false],
+  ])('checks the card number %s in the payment form', async (cardNumber, isAccepted) => {
+    await renderPage();
+
+    const retry = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Completar pago',
+    );
+    await act(async () => {
+      retry?.click();
+    });
+
+    const input = container.querySelector<HTMLInputElement>('input[inputmode="numeric"]');
+    expect(input).not.toBeNull();
+
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setValue?.call(input, cardNumber);
+      input?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    expect(container.textContent?.includes('Debe ser una Visa o Mastercard')).toBe(!isAccepted);
+  });
+
   it('filters the advertisement history by status and text query', async () => {
     await renderPage();
 

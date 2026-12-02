@@ -7,6 +7,14 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.2.2] - 2026-12-02
+
+Corrección urgente sobre la versión 1.2.0.
+
+### Fixed
+
+- El pago de la publicidad de rutas acepta tarjetas Visa además de Mastercard, y los textos y mensajes de error indican las tarjetas admitidas (#161).
+
 ## [1.2.0] - 2026-12-02
 
 Versión estable que reúne el trabajo integrado en `develop` desde la versión 1.1.0-beta.1. Es la primera versión que se puede ejecutar con Docker.
@@ -200,6 +208,7 @@ consulta la sección «Problemas conocidos» antes de usarla.
 - **Nuevas variables de entorno:** `apps/api/.env.example` documenta las variables opcionales de Google Wallet y Apple Wallet.
 - **`pnpm format:check` falla** en archivos que ya tenían problemas de formato antes de esta versión. `pnpm lint`, `pnpm typecheck`, `pnpm build:web` y `pytest` pasan.
 
-[Sin publicar]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.2.0...develop
+[Sin publicar]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.2.2...develop
+[1.2.2]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.2.0...v1.2.2
 [1.2.0]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.1.0-beta.1...v1.2.0
 [1.0.0-alpha.1]: https://github.com/ReaperMag/Transporte-Interprovincial/releases/tag/v1.0.0-alpha.1
