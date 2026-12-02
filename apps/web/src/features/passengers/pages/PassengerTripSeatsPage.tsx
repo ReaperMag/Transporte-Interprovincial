@@ -64,6 +64,42 @@ function formatDate(value: string): string {
   });
 }
 
+function formatPassengerCategory(category: PassengerCategory): string {
+  switch (category) {
+    case 'minor':
+      return 'Menor de edad';
+    case 'senior':
+      return 'Tercera edad';
+    case 'disability':
+      return 'Discapacidad';
+    default:
+      return 'Regular';
+  }
+}
+
+interface SeatSelectionRequest {
+  seatType: string;
+  quantity: number;
+}
+
+function parseSeatSelections(value: string | null): SeatSelectionRequest[] {
+  if (!value) return [];
+  const counts = new Map<string, number>();
+  for (const item of value.split(',')) {
+    const [rawSeatType, rawQuantity] = item.split(':');
+    const seatType = rawSeatType?.trim().toLowerCase();
+    const quantity = Number(rawQuantity);
+    if (
+      (seatType === 'normal' || seatType === 'vip') &&
+      Number.isInteger(quantity) &&
+      quantity > 0
+    ) {
+      counts.set(seatType, Math.min(10, (counts.get(seatType) ?? 0) + quantity));
+    }
+  }
+  return [...counts].map(([seatType, quantity]) => ({ seatType, quantity }));
+}
+
 export function PassengerTripSeatsPage() {
   const { tripId: tripIdParam } = useParams<{ tripId: string }>();
   const [searchParams] = useSearchParams();
@@ -223,6 +259,36 @@ export function PassengerTripSeatsPage() {
         (seat) => seat.isAvailable && selectedSeatIds.has(seat.seatId),
       )
     : [];
+  const requestedSelections = parseSeatSelections(searchParams.get('seleccion'));
+  const requestedTotal = requestedSelections.reduce(
+    (sum, selection) => sum + selection.quantity,
+    0,
+  );
+  const requestedCounts = new Map(
+    requestedSelections.map((selection) => [selection.seatType, selection.quantity]),
+  );
+  const selectedCounts = selectedSeats.reduce<Record<string, number>>((counts, seat) => {
+    counts[seat.seatType] = (counts[seat.seatType] ?? 0) + 1;
+    return counts;
+  }, {});
+  const selectedTicketSummary = selectedSeats.map((seat) => {
+    const passenger = passengerForms[seat.seatId] ?? emptyPassenger;
+    const fare = currentAvailability?.fares.find((item) => item.seatType === seat.seatType);
+    const basePrice = fare ? Number(fare.price) : 0;
+    const hasDiscount = passenger.category !== 'regular';
+    const estimatedPrice = hasDiscount ? basePrice * 0.5 : basePrice;
+    return { seat, passenger, basePrice, estimatedPrice };
+  });
+  const estimatedTotal = selectedTicketSummary.reduce(
+    (total, item) => total + item.estimatedPrice,
+    0,
+  );
+  const selectionComplete =
+    requestedTotal > 0 &&
+    selectedSeats.length === requestedTotal &&
+    requestedSelections.every(
+      (selection) => (selectedCounts[selection.seatType] ?? 0) === selection.quantity,
+    );
 
   // Seleccionar o deseleccionar un asiento.
   function handleSeatClick(seatId: number) {
@@ -237,7 +303,23 @@ export function PassengerTripSeatsPage() {
 
       if (next.has(seatId)) {
         next.delete(seatId);
-      } else if (next.size < 10) {
+        setPassengerForms((forms) => {
+          const updated = { ...forms };
+          delete updated[seatId];
+          return updated;
+        });
+      } else if (
+        next.size < 10 &&
+        (!requestedTotal ||
+          (next.size < requestedTotal &&
+            (requestedCounts.get(seat.seatType) ?? 0) >
+              [...next].filter((selectedId) => {
+                const selected = currentAvailability?.seats.find(
+                  (item) => item.seatId === selectedId,
+                );
+                return selected?.seatType === seat.seatType;
+              }).length))
+      ) {
         next.add(seatId);
       }
 
@@ -326,6 +408,17 @@ export function PassengerTripSeatsPage() {
       setSubmitError('Debes seleccionar entre 1 y 10 asientos.');
       return;
     }
+    if (
+      requestedTotal > 0 &&
+      (!selectionComplete ||
+        requestedSelections.some(
+          (selection) =>
+            (selectedCounts[selection.seatType] ?? 0) !== selection.quantity,
+        ))
+    ) {
+      setSubmitError('Completa exactamente las cantidades elegidas para cada tipo de asiento.');
+      return;
+    }
 
     const usedIds = new Set<string>();
 
@@ -363,6 +456,9 @@ export function PassengerTripSeatsPage() {
       tripId,
       originCityId,
       destinationCityId,
+      ...(requestedSelections.length > 0
+        ? { seatSelections: requestedSelections as { seatType: 'normal' | 'vip'; quantity: number }[] }
+        : {}),
       ...(selectedPaymentMethod ? { paymentMethod: selectedPaymentMethod } : {}),
       seats: selectedSeats.map((seat) => {
         const passenger = passengerForms[seat.seatId] ?? emptyPassenger;
@@ -648,9 +744,23 @@ export function PassengerTripSeatsPage() {
             selectedFloor={visibleFloor}
             selectedSeatIds={selectedLayoutIds}
             unavailableSeatIds={unavailableLayoutIds}
-            isSeatDisabled={() => submitting || Boolean(reservation) || selectedSeatIds.size >= 10}
+            isSeatDisabled={(seat) => {
+              if (submitting || Boolean(reservation)) return true;
+              if (selectedSeatIds.size >= 10) return true;
+              if (!requestedTotal) return false;
+              if (selectionComplete) return true;
+              const seatType = seat.seatType === 'vip' ? 'vip' : 'normal';
+              const requested = requestedCounts.get(seatType) ?? 0;
+              return requested <= 0 || (selectedCounts[seatType] ?? 0) >= requested;
+            }}
             disabledSeatTitle={
-              selectedSeatIds.size >= 10 ? 'Ya elegiste el máximo de 10 asientos' : undefined
+              selectedSeatIds.size >= 10
+                ? 'Ya elegiste el máximo de 10 asientos'
+                : selectionComplete
+                  ? 'Completaste la selección. Haz clic en un asiento seleccionado para quitarlo.'
+                  : requestedTotal
+                    ? 'Este asiento no corresponde a las cantidades elegidas.'
+                    : undefined
             }
             onFloorChange={setSelectedFloor}
             onToggleSeat={(seat) => handleSeatClick(Number(seat.id))}
@@ -665,7 +775,20 @@ export function PassengerTripSeatsPage() {
             <div style={{ marginTop: '1.5rem' }} aria-live="polite">
               <h3>Tu selección</h3>
 
-              <p>{selectedSeats.length} de 10 asientos como máximo.</p>
+              {requestedTotal > 0 ? (
+                <p>
+                  {selectedSeats.length} de {requestedTotal} asientos solicitados.
+                  {requestedSelections.map((selection) => (
+                    <span key={selection.seatType}>
+                      {' '}
+                      · {selectedCounts[selection.seatType] ?? 0}/{selection.quantity}{' '}
+                      {selection.seatType === 'vip' ? 'VIP' : 'normal'}
+                    </span>
+                  ))}
+                </p>
+              ) : (
+                <p>{selectedSeats.length} de 10 asientos como máximo.</p>
+              )}
 
               {selectedSeats.length > 0 ? (
                 <ul>
@@ -906,6 +1029,41 @@ export function PassengerTripSeatsPage() {
                   </p>
                 )}
               </fieldset>
+
+              {selectedTicketSummary.length > 0 && (
+                <section
+                  className="passenger-trip-seats__ticket-summary"
+                  aria-labelledby="ticket-summary-title"
+                >
+                  <h3 id="ticket-summary-title">Resumen de boletos</h3>
+                  <ul>
+                    {selectedTicketSummary.map(({ seat, passenger, basePrice, estimatedPrice }) => (
+                      <li key={seat.seatId}>
+                        <div>
+                          <strong>
+                            Asiento {seat.number} · {seat.seatType === 'vip' ? 'VIP' : 'Normal'}
+                          </strong>
+                          <span>{formatPassengerCategory(passenger.category)}</span>
+                        </div>
+                        <div>
+                          {passenger.category !== 'regular' && (
+                            <small>{formatMoney(basePrice)} base</small>
+                          )}
+                          <strong>{formatMoney(estimatedPrice)}</strong>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="passenger-trip-seats__ticket-total">
+                    <span>Monto total estimado</span>
+                    <strong>{formatMoney(estimatedTotal)}</strong>
+                  </div>
+                  <p>
+                    El total final puede variar por descuentos aplicados al pasajero y se confirma al
+                    crear la reserva.
+                  </p>
+                </section>
+              )}
 
               {/* Botones de acción: Reservar o Comprar */}
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', flexWrap: 'wrap' }}>

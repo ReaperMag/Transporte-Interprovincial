@@ -21,6 +21,7 @@ export interface ReservationCreate {
   destinationCityId: number;
   paymentMethod?: 'deposit' | 'transfer';
   seats: ReservationSeatInput[];
+  seatSelections?: { seatType: 'normal' | 'vip'; quantity: number }[];
 }
 
 export interface ReservationSeatRead {
