@@ -1,0 +1,12 @@
+# Contexto de la imagen web: solo hace falta el workspace de pnpm.
+**/node_modules
+**/dist
+.git
+.github
+.vscode
+apps/api
+docs
+infra
+**/*.log
+**/.env
+**/.env.*
