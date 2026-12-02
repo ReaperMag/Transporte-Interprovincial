@@ -97,6 +97,77 @@ body:has(.passenger-layout) {
   padding: 28px 38px 48px;
 }
 
+/* Encabezado destacado de cada página, con el mismo estilo del administrador. */
+.passenger-layout__content .passenger-trip-search__header,
+.passenger-layout__content .passenger-dashboard__header,
+.passenger-layout__content .passenger-profile__header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 24px;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 22px;
+  background: linear-gradient(115deg, #14212b 0%, #14212b 48%, #0e5a6b 140%);
+  box-shadow: 0 16px 36px rgb(22 35 57 / 14%);
+  color: #fff;
+}
+
+.passenger-layout__content .passenger-trip-search__header::before,
+.passenger-layout__content .passenger-dashboard__header::before,
+.passenger-layout__content .passenger-profile__header::before {
+  position: absolute;
+  z-index: -1;
+  top: -150px;
+  right: -40px;
+  width: 380px;
+  height: 300px;
+  border-radius: 50%;
+  background: #0e5a6b;
+  content: '';
+  opacity: 0.72;
+  transform: rotate(-18deg);
+}
+
+.passenger-layout__content .passenger-trip-search__eyebrow,
+.passenger-layout__content .passenger-dashboard__eyebrow {
+  margin: 0 0 7px;
+  color: #f0c46d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.passenger-layout__content .passenger-trip-search__header h1,
+.passenger-layout__content .passenger-dashboard__header h1,
+.passenger-layout__content .passenger-profile__header h1 {
+  margin: 0;
+  color: #fff;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.8rem, 3vw, 2.55rem);
+  letter-spacing: -0.045em;
+}
+
+.passenger-layout__content .passenger-trip-search__header > p:last-child,
+.passenger-layout__content .passenger-dashboard__header p:last-child,
+.passenger-layout__content .passenger-profile__header p {
+  max-width: 680px;
+  margin: 8px 0 0;
+  color: rgb(255 255 255 / 84%);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.passenger-layout__content .passenger-dashboard__header strong {
+  color: #fff;
+}
+
+.passenger-layout__content .passenger-profile__header a {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #f0c46d;
+}
+
 @media (max-width: 760px) {
   .passenger-layout {
     display: block;
@@ -116,5 +187,11 @@ body:has(.passenger-layout) {
 
   .passenger-layout__content {
     padding: 20px 18px 36px;
+  }
+
+  .passenger-layout__content .passenger-trip-search__header,
+  .passenger-layout__content .passenger-dashboard__header,
+  .passenger-layout__content .passenger-profile__header {
+    border-radius: 18px;
   }
 }
