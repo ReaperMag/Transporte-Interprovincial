@@ -253,22 +253,237 @@
   margin: 0;
 }
 
-/* Resultados: hoy solo la lista; luego se sumará a la derecha el bloque del
-   viaje seleccionado con una columna más en esta cuadrícula. */
+/* Resultados: la lista de viajes y, a la derecha, el resumen del viaje elegido.
+   El área decide si caben las dos columnas según su propio ancho. */
+.passenger-trip-results-area {
+  container: trip-results / inline-size;
+}
+
 .passenger-trip-results {
-  /* La fila se adapta al ancho de este contenedor (portada o panel con menú lateral). */
-  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
-/* Lista de viajes: una fila de ancho completo por viaje */
+@container trip-results (min-width: 900px) {
+  .passenger-trip-results--with-summary {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .passenger-trip-results__summary {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* Lista de viajes: una fila de ancho completo por viaje. Cada fila se adapta al
+   ancho de la lista (más angosta cuando el resumen ocupa la derecha). */
 .passenger-dashboard__trip-list {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Resumen del viaje elegido */
+.passenger-trip-summary {
+  padding: 18px;
+  border: 1px solid #e0ddd7;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(20, 33, 43, 0.06);
+}
+
+.passenger-trip-summary--empty {
+  border-style: dashed;
+  background: #f9f8f5;
+  box-shadow: none;
+  color: #6a747d;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.passenger-trip-summary--empty p {
+  margin: 12px 0;
+}
+
+.passenger-trip-summary__eyebrow {
+  margin: 0 0 4px;
+  color: #0e5a6b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.passenger-trip-summary__route {
+  margin: 0 0 12px;
+  color: #14212b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.15rem;
+}
+
+.passenger-trip-summary__route span {
+  color: #9aa5b1;
+  font-size: 0.9rem;
+}
+
+.passenger-trip-summary__details {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed #e6e3dd;
+}
+
+.passenger-trip-summary__details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+
+.passenger-trip-summary__details dt {
+  color: #6a747d;
+}
+
+.passenger-trip-summary__details dd {
+  margin: 0;
+  color: #14212b;
+  font-weight: 600;
+  text-align: right;
+}
+
+.passenger-trip-summary__subtitle {
+  margin: 0 0 8px;
+  color: #14212b;
+  font-size: 0.85rem;
+}
+
+.passenger-trip-summary__fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.passenger-trip-summary__fieldset legend {
+  padding: 0;
+}
+
+.passenger-trip-summary__fare-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e0ddd7;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.passenger-trip-summary__fare-option:has(input:checked) {
+  border-color: #0e5a6b;
+  background: #f2f8f8;
+}
+
+.passenger-trip-summary__fare-option input {
+  margin: 0;
+  accent-color: #0e5a6b;
+}
+
+.passenger-trip-summary__fare-option strong {
+  margin-left: auto;
+  color: #0e5a6b;
+}
+
+.passenger-trip-summary__tickets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.passenger-trip-summary__tickets .passenger-trip-summary__subtitle {
+  margin: 0;
+}
+
+.passenger-trip-summary__stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.passenger-trip-summary__stepper button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dedbd4;
+  border-radius: 10px;
+  background: #f7f6f3;
+  color: #0e5a6b;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-summary__stepper button:disabled {
+  color: #b5b0a6;
+  cursor: not-allowed;
+}
+
+.passenger-trip-summary__stepper output {
+  min-width: 32px;
+  color: #14212b;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.passenger-trip-summary__total {
+  padding-top: 12px;
+  border-top: 1px dashed #e6e3dd;
+}
+
+.passenger-trip-summary__breakdown,
+.passenger-trip-summary__total-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.passenger-trip-summary__breakdown {
+  color: #55626d;
+  font-size: 0.82rem;
+}
+
+.passenger-trip-summary__total-line {
+  align-items: baseline;
+  margin-top: 6px;
+  color: #14212b;
+  font-weight: 700;
+}
+
+.passenger-trip-summary__total-line strong {
+  color: #0e5a6b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
+}
+
+.passenger-trip-summary__continue {
+  margin-top: 14px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+}
+
+.passenger-trip-summary__note {
+  margin: 8px 0 0;
+  color: #6a747d;
+  font-size: 0.74rem;
+  line-height: 1.4;
 }
 
 /* Fila de viaje. El área «main» lleva las columnas; debajo se podrá agregar
@@ -288,6 +503,18 @@
 .passenger-trip-row:not(.passenger-trip-row--past):hover {
   border-color: #0e5a6b;
   box-shadow: 0 8px 24px rgba(14, 90, 107, 0.1);
+}
+
+/* Fila que se puede elegir y fila elegida */
+.passenger-trip-row--selectable {
+  cursor: pointer;
+}
+
+.passenger-trip-row--selected,
+.passenger-trip-row--selected:not(.passenger-trip-row--past):hover {
+  border-color: #0e5a6b;
+  background: #f2f8f8;
+  box-shadow: 0 0 0 2px rgba(14, 90, 107, 0.25);
 }
 
 /* Fila pasada / bloqueada */
@@ -468,6 +695,25 @@
 }
 
 /* Acciones */
+.passenger-trip-row__select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #0e5a6b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-row__select input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0e5a6b;
+  cursor: pointer;
+}
+
 .passenger-trip-row__actions {
   gap: 8px;
 }
@@ -557,6 +803,67 @@
   margin-bottom: 16px;
 }
 
+.passenger-trip-summary:focus {
+  outline: none;
+}
+
+/* Barra inferior del viaje elegido en pantallas angostas. Se muestra solo mientras
+   el resumen (debajo de la lista) no está a la vista. */
+.passenger-trip-summary-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #e0ddd7;
+  background: #ffffff;
+  box-shadow: 0 -8px 24px rgba(20, 33, 43, 0.12);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.passenger-trip-summary-bar__info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.passenger-trip-summary-bar__info span {
+  overflow: hidden;
+  color: #55626d;
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passenger-trip-summary-bar__info strong {
+  color: #0e5a6b;
+  font-size: 0.98rem;
+}
+
+.passenger-trip-summary-bar__button {
+  flex: 0 0 auto;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #0e5a6b;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Espacio al final de la página para que la barra no tape el último contenido */
+body.has-trip-summary-bar {
+  padding-bottom: 76px;
+}
+
 /* Fila de viaje en anchos medianos: dos líneas de datos y las acciones a la derecha */
 @container (max-width: 959px) {
   .passenger-trip-row__main {
@@ -570,6 +877,31 @@
 
   .passenger-trip-row__actions {
     align-self: center;
+  }
+}
+
+/* Fila de viaje en anchos angostos (por ejemplo, junto al resumen en el panel con menú
+   lateral): tres columnas de datos y las acciones en una línea propia debajo */
+@container (max-width: 799px) {
+  .passenger-trip-row__main {
+    grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'schedule route company'
+      'schedule seats fares'
+      'actions actions actions';
+  }
+
+  .passenger-trip-row__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px dashed #e6e3dd;
+  }
+
+  .passenger-trip-row__actions .passenger-trip-row__button {
+    flex: 1 1 160px;
+    width: auto;
   }
 }
 

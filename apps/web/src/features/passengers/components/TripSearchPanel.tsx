@@ -12,10 +12,14 @@ import {
   type TripSearchResult,
 } from '../services/trip.service';
 import { TripRow } from './TripRow';
+import { TripSummary } from './TripSummary';
 import '../pages/PassengerDashboardPage.css';
 
 /** Máximo de días hacia adelante que acepta la búsqueda (igual que MAX_SEARCH_DAYS_AHEAD en la API). */
 const MAX_SEARCH_DAYS_AHEAD = 90;
+
+/** Ancho mínimo de los resultados para mostrar el resumen a la derecha de la lista. */
+const SUMMARY_SIDE_BY_SIDE_MIN_WIDTH = 900;
 
 function getEcuadorDateString(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -63,6 +67,22 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
   const today = useMemo(() => getEcuadorDateString(new Date()), []);
   const maxDate = useMemo(() => addDaysToDateString(today, MAX_SEARCH_DAYS_AHEAD), [today]);
   const [selectedDate, setSelectedDate] = useState(today);
+  // Viaje elegido para ver su resumen; se ignora si ya no está en los resultados.
+  const [selectedTripId, setSelectedTripId] = useState<number | null>(null);
+  const selectedTrip = trips.find((trip) => trip.tripId === selectedTripId) ?? null;
+  // En anchos angostos el resumen va debajo de la lista y se ofrece una barra inferior.
+  const [resultsArea, setResultsArea] = useState<HTMLDivElement | null>(null);
+  const [isSummaryStacked, setIsSummaryStacked] = useState(false);
+
+  useEffect(() => {
+    if (!resultsArea) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Mismo umbral que la consulta @container trip-results del CSS.
+      setIsSummaryStacked(entry.contentRect.width < SUMMARY_SIDE_BY_SIDE_MIN_WIDTH);
+    });
+    observer.observe(resultsArea);
+    return () => observer.disconnect();
+  }, [resultsArea]);
   // El campo de fecha permite escribir a mano: solo se consulta si la fecha está en el rango.
   const isDateInRange = selectedDate >= today && selectedDate <= maxDate;
   const [originCityId, setOriginCityId] = useState('');
@@ -317,22 +337,40 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
         </p>
       )}
 
-      {/* Contenedor de resultados: queda listo para sumar a la derecha el bloque con el
-          precio, los detalles y el total del viaje seleccionado. */}
+      {/* Resultados: la lista de viajes y, a la derecha, el resumen del viaje elegido */}
       {isDateInRange && !isLoadingTrips && !tripsError && (
-        <div className="passenger-trip-results">
-          <div className="passenger-dashboard__trip-list passenger-trip-results__list">
-            {trips.length === 0 ? (
-              <div className="passenger-dashboard__empty" role="status">
-                <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
-                <p>
-                  {originCityId || destinationCityId
-                    ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
-                    : 'Las cooperativas publican sus salidas con anticipación. Prueba con otra fecha.'}
-                </p>
-              </div>
-            ) : (
-              trips.map((trip) => <TripRow key={trip.tripId} trip={trip} isPublic={isPublic} />)
+        <div className="passenger-trip-results-area" ref={setResultsArea}>
+          <div
+            className={`passenger-trip-results${
+              trips.length > 0 ? ' passenger-trip-results--with-summary' : ''
+            }`}
+          >
+            <div className="passenger-dashboard__trip-list passenger-trip-results__list">
+              {trips.length === 0 ? (
+                <div className="passenger-dashboard__empty" role="status">
+                  <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
+                  <p>
+                    {originCityId || destinationCityId
+                      ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
+                      : 'Las cooperativas publican sus salidas con anticipación. Prueba con otra fecha.'}
+                  </p>
+                </div>
+              ) : (
+                trips.map((trip) => (
+                  <TripRow
+                    key={trip.tripId}
+                    trip={trip}
+                    isPublic={isPublic}
+                    isSelected={trip.tripId === selectedTripId}
+                    onSelect={() => setSelectedTripId(trip.tripId)}
+                  />
+                ))
+              )}
+            </div>
+            {trips.length > 0 && (
+              <aside className="passenger-trip-results__summary" aria-label="Resumen del viaje">
+                <TripSummary trip={selectedTrip} isStacked={isSummaryStacked} />
+              </aside>
             )}
           </div>
         </div>
