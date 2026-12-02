@@ -47,19 +47,31 @@ def search_public_trips(
     db: Annotated[Session, Depends(get_db)],
     origin_city_id: Annotated[int | None, Query(gt=0)] = None,
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
+    travel_date: date | None = None,
 ):
+    """
+    Lista los viajes publicados sin necesidad de iniciar sesión.
+
+    Con travel_date devuelve solo los viajes de ese día; sin ella, los de hoy y
+    los seis días siguientes. Las salidas de hoy que ya pasaron se incluyen
+    marcadas con isPast para mostrarlas bloqueadas.
+    """
     if origin_city_id is not None and origin_city_id == destination_city_id:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="El origen y el destino deben ser diferentes.",
         )
-    today = datetime.now(service.ECUADOR_TIMEZONE).date()
+    if travel_date is not None:
+        start_date, end_date = travel_date, travel_date
+    else:
+        start_date = datetime.now(service.ECUADOR_TIMEZONE).date()
+        end_date = start_date + timedelta(days=6)
     return service.search_trips(
         db=db,
         origin_city_id=origin_city_id,
         destination_city_id=destination_city_id,
-        travel_date=today,
-        end_date=today + timedelta(days=6),
+        travel_date=start_date,
+        end_date=end_date,
         include_past=True,
     )
 

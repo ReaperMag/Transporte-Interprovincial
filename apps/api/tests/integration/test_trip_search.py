@@ -1,7 +1,5 @@
 from datetime import datetime, timedelta
 
-import pytest
-
 from app.modules.trips.service import ECUADOR_TIMEZONE
 from test_reservations import ORIGIN, login, passenger, reservation_payload, scenario  # noqa: F401
 
@@ -87,10 +85,6 @@ def ecuador_date(days_from_today: int) -> str:
     return (datetime.now(ECUADOR_TIMEZONE) + timedelta(days=days_from_today)).date().isoformat()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="La búsqueda pública ignora travel_date y siempre devuelve los próximos 7 días.",
-)
 def test_public_search_returns_only_trips_of_the_requested_date(scenario):
     client, _, data = scenario
 
