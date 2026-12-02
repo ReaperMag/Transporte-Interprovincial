@@ -6,6 +6,7 @@ import {
   type ReservationRead,
 } from '../services/reservation.service';
 import { getPassengerPaymentMethods, type PaymentInfo } from '../services/payment.service';
+import { ReservationPriceBreakdown } from '../components/ReservationPriceBreakdown';
 import './PassengerTripSearchPage.css';
 
 // Estados que el backend permite cancelar.
@@ -300,24 +301,18 @@ export function PassengerReservationsPage() {
                   <h4>Pasajeros y asientos</h4>
 
                   {reservation.seats.length > 0 ? (
-                    <ul>
-                      {reservation.seats.map((seat) => (
-                        <li key={seat.seatId}>
-                          <strong>Asiento {seat.seatNumber}</strong>
-                          {' — '}
-                          {seat.passengerName}
-                          {' — '}
-                          {formatMoney(seat.price)}
-                        </li>
-                      ))}
-                    </ul>
+                    <ReservationPriceBreakdown
+                      seats={reservation.seats}
+                      total={reservation.total}
+                    />
                   ) : (
-                    <p>No hay asientos registrados en esta reserva.</p>
+                    <>
+                      <p>No hay asientos registrados en esta reserva.</p>
+                      <p style={{ marginTop: '1rem' }}>
+                        <strong>Total: {formatMoney(reservation.total)}</strong>
+                      </p>
+                    </>
                   )}
-
-                  <p style={{ marginTop: '1rem' }}>
-                    <strong>Total: {formatMoney(reservation.total)}</strong>
-                  </p>
 
                   {reservation.status === 'confirmed' && (
                     <p style={{ marginTop: '1rem' }}>
