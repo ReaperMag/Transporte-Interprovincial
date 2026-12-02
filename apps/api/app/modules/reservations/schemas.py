@@ -139,7 +139,9 @@ class ReservationRead(BaseModel):
     channel: SaleChannel
 
     originCityId: int
+    originCityName: str
     destinationCityId: int
+    destinationCityName: str
     departureAt: datetime
 
     expiresAt: datetime | None
