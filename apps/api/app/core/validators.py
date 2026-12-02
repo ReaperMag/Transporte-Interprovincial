@@ -16,7 +16,7 @@ VALID_PROVINCE_CODES = {*range(1, 25), 30}
 
 NAME_PATTERN = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
-PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
+PHONE_PATTERN = re.compile(r"^(?:0|\+593)(?:9\d{8}|[2-7]\d{7})$")
 PLATE_PATTERN = re.compile(r"^[A-Z]{3}-\d{3,4}$")
 
 
@@ -75,12 +75,17 @@ def validate_ruc(value: str) -> str:
 
 def validate_phone(value: str) -> str:
     """
-    Acepta solo números, con un + opcional al inicio, de 7 a 15 dígitos.
-    Los espacios y guiones para separar los grupos se permiten y se conservan.
+    Acepta teléfonos de Ecuador: celular de 10 dígitos que empieza con 09 o
+    fijo de 9 dígitos con el código de provincia (02 a 07). También acepta el
+    prefijo +593 en lugar del 0. Los espacios y guiones para separar los
+    grupos se permiten y se conservan.
     """
     compact = re.sub(r"[ -]", "", value)
     if not PHONE_PATTERN.fullmatch(compact):
-        raise ValueError("El teléfono solo puede tener números, de 7 a 15 dígitos.")
+        raise ValueError(
+            "Ingresa un celular de 10 dígitos que empiece con 09 o un teléfono fijo "
+            "de 9 dígitos, por ejemplo 0991234567 o 022345678."
+        )
     return value
 
 

@@ -14,7 +14,7 @@ const VALID_PROVINCES = new Set([...Array.from({ length: 24 }, (_, index) => ind
 const NAME_PATTERN = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
 const EMAIL_PATTERN =
   /^[^@\s]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
-const PHONE_PATTERN = /^\+?\d{7,15}$/;
+const PHONE_PATTERN = /^(?:0|\+593)(?:9\d{8}|[2-7]\d{7})$/;
 const PLATE_PATTERN = /^[A-Z]{3}-\d{3,4}$/;
 
 /** Deja solo números, hasta el largo indicado. */
@@ -103,7 +103,7 @@ export function phoneError(value: string, required = false): string | null {
   }
   return PHONE_PATTERN.test(compact)
     ? null
-    : 'El teléfono solo puede tener números, de 7 a 15 dígitos.';
+    : 'Ingresa un celular de 10 dígitos que empiece con 09 o un teléfono fijo de 9 dígitos, por ejemplo 0991234567 o 022345678.';
 }
 
 export function nameError(value: string): string | null {
