@@ -46,15 +46,28 @@ function SelectedTripSummary({ trip, isStacked }: { trip: TripSearchResult; isSt
   const summaryRef = useRef<HTMLDivElement>(null);
   const [isSummaryVisible, setIsSummaryVisible] = useState(false);
   const faresByPrice = [...trip.fares].sort((a, b) => Number(a.price) - Number(b.price));
-  const [seatType, setSeatType] = useState(faresByPrice[0]?.seatType ?? '');
-  const [tickets, setTickets] = useState(1);
+  const [seatCounts, setSeatCounts] = useState<Record<string, number>>(() =>
+    faresByPrice.reduce<Record<string, number>>((counts, fare, index) => {
+      counts[fare.seatType] = index === 0 ? 1 : 0;
+      return counts;
+    }, {}),
+  );
 
   const maxTickets = Math.max(
     0,
     Math.min(MAX_TICKETS_PER_RESERVATION, trip.availableSeats ?? MAX_TICKETS_PER_RESERVATION),
   );
-  const selectedFare = trip.fares.find((fare) => fare.seatType === seatType);
-  const total = selectedFare && maxTickets > 0 ? Number(selectedFare.price) * tickets : null;
+  const seatSelections = faresByPrice
+    .map((fare) => ({ seatType: fare.seatType, quantity: seatCounts[fare.seatType] ?? 0 }))
+    .filter((selection) => selection.quantity > 0);
+  const tickets = seatSelections.reduce((sum, selection) => sum + selection.quantity, 0);
+  const total =
+    maxTickets > 0
+      ? seatSelections.reduce((sum, selection) => {
+          const fare = trip.fares.find((item) => item.seatType === selection.seatType);
+          return fare ? sum + Number(fare.price) * selection.quantity : sum;
+        }, 0)
+      : null;
 
   // La barra inferior solo hace falta mientras el resumen no se ve en pantalla.
   useEffect(() => {
@@ -129,63 +142,70 @@ function SelectedTripSummary({ trip, isStacked }: { trip: TripSearchResult; isSt
         <fieldset className="passenger-trip-summary__fieldset">
           <legend className="passenger-trip-summary__subtitle">Tipo de asiento</legend>
           {faresByPrice.map((fare) => (
-            <label key={fare.seatType} className="passenger-trip-summary__fare-option">
-              <input
-                type="radio"
-                name={`seat-type-${trip.tripId}`}
-                value={fare.seatType}
-                checked={fare.seatType === seatType}
-                onChange={() => setSeatType(fare.seatType)}
-              />
-              <span>{formatSeatType(fare.seatType)}</span>
-              <strong>{formatPrice(fare.price)}</strong>
-            </label>
+            <div key={fare.seatType} className="passenger-trip-summary__fare-option">
+              <div>
+                <span>{formatSeatType(fare.seatType)}</span>
+                <strong>{formatPrice(fare.price)}</strong>
+              </div>
+              <div
+                className="passenger-trip-summary__stepper"
+                role="group"
+                aria-label={`Cantidad de asientos ${formatSeatType(fare.seatType)}`}
+              >
+                <button
+                  type="button"
+                  aria-label={`Quitar asiento ${formatSeatType(fare.seatType)}`}
+                  disabled={(seatCounts[fare.seatType] ?? 0) <= 0}
+                  onClick={() =>
+                    setSeatCounts((current) => ({
+                      ...current,
+                      [fare.seatType]: Math.max(0, (current[fare.seatType] ?? 0) - 1),
+                    }))
+                  }
+                >
+                  −
+                </button>
+                <output aria-live="polite">{seatCounts[fare.seatType] ?? 0}</output>
+                <button
+                  type="button"
+                  aria-label={`Agregar asiento ${formatSeatType(fare.seatType)}`}
+                  disabled={tickets >= maxTickets}
+                  onClick={() =>
+                    setSeatCounts((current) => ({
+                      ...current,
+                      [fare.seatType]: Math.min(
+                        maxTickets - tickets,
+                        (current[fare.seatType] ?? 0) + 1,
+                      ),
+                    }))
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
           ))}
         </fieldset>
       ) : (
         <p className="passenger-trip-summary__note">Tarifas no configuradas.</p>
       )}
 
-      {maxTickets > 0 ? (
-        <div className="passenger-trip-summary__tickets">
-          <span className="passenger-trip-summary__subtitle" id={`tickets-${trip.tripId}`}>
-            Boletos
-          </span>
-          <div
-            className="passenger-trip-summary__stepper"
-            role="group"
-            aria-labelledby={`tickets-${trip.tripId}`}
-          >
-            <button
-              type="button"
-              aria-label="Quitar un boleto"
-              disabled={tickets <= 1}
-              onClick={() => setTickets((value) => Math.max(1, value - 1))}
-            >
-              −
-            </button>
-            <output aria-live="polite">{tickets}</output>
-            <button
-              type="button"
-              aria-label="Agregar un boleto"
-              disabled={tickets >= maxTickets}
-              onClick={() => setTickets((value) => Math.min(maxTickets, value + 1))}
-            >
-              +
-            </button>
-          </div>
-        </div>
-      ) : (
+      {maxTickets <= 0 && (
         <p className="passenger-trip-summary__note">No quedan asientos libres en este viaje.</p>
       )}
 
-      {total !== null && selectedFare && (
+      {total !== null && tickets > 0 && (
         <div className="passenger-trip-summary__total">
           <p className="passenger-trip-summary__breakdown">
-            <span>
-              {tickets} × {formatSeatType(selectedFare.seatType)}
-            </span>
-            <span>{formatPrice(selectedFare.price)} c/u</span>
+            {seatSelections.map((selection) => {
+              const fare = trip.fares.find((item) => item.seatType === selection.seatType);
+              return fare ? (
+                <span key={selection.seatType}>
+                  {selection.quantity} × {formatSeatType(selection.seatType)} ·{' '}
+                  {formatPrice(fare.price)} c/u
+                </span>
+              ) : null;
+            })}
           </p>
           <p className="passenger-trip-summary__total-line">
             <span>Total estimado</span>
@@ -204,7 +224,7 @@ function SelectedTripSummary({ trip, isStacked }: { trip: TripSearchResult; isSt
 
       {total !== null ? (
         <ReserveTripLink
-          seatSelectionPath={getSeatSelectionPath(trip)}
+          seatSelectionPath={getSeatSelectionPath(trip, seatSelections)}
           className="passenger-trip-row__button passenger-trip-row__button--reserve passenger-trip-summary__continue"
         >
           Continuar con la reserva

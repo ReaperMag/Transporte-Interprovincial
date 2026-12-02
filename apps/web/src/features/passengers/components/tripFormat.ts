@@ -94,8 +94,24 @@ export function getSeatLevel(availableSeats: number): 'low' | 'medium' | 'high' 
  * Ruta de la selección de asientos del pasajero para un viaje. Es la única forma de
  * `returnTo` que acepta el inicio de sesión, así que no lleva más parámetros.
  */
-export function getSeatSelectionPath(trip: TripSearchResult): string {
-  return `/pasajero/viajes/${trip.tripId}/asientos?origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
+export function getSeatSelectionPath(
+  trip: TripSearchResult,
+  seatSelections?: ReadonlyArray<{ seatType: string; quantity: number }>,
+): string {
+  const params = new URLSearchParams({
+    origen: String(trip.originCityId),
+    destino: String(trip.destinationCityId),
+  });
+  if (seatSelections && seatSelections.length > 0) {
+    params.set(
+      'seleccion',
+      seatSelections
+        .filter((selection) => selection.quantity > 0)
+        .map((selection) => `${selection.seatType}:${selection.quantity}`)
+        .join(','),
+    );
+  }
+  return `/pasajero/viajes/${trip.tripId}/asientos?${params.toString()}`;
 }
 
 export type MappablePoint = RoutePathPoint & { latitude: number; longitude: number };
