@@ -36,8 +36,20 @@ export interface AdminAdvertisingOverview {
     approvedPayments: number;
     rejectedPayments: number;
   };
-  maxSlotsPerCooperative: number;
+  assignments: AdminAdvertisingAssignment[];
   cooperatives: Array<{ id: number; name: string }>;
+}
+
+export interface AdminAdvertisingAssignment {
+  id: number | null;
+  cooperativeId: number;
+  cooperativeName: string;
+  assignedSlots: number;
+  occupiedSlots: number;
+  availableSlots: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+  updatedByEmail: string | null;
 }
 
 export interface AdvertisingFilters {
@@ -100,9 +112,12 @@ export function getAdminAdvertising(
   return request(`/api/v1/admin/advertising${query}`, { signal });
 }
 
-export function updateAdminAdvertisingLimit(maxSlots: number): Promise<AdminAdvertisingOverview> {
-  return request('/api/v1/admin/advertising/slot-limit', {
+export function updateAdminAdvertisingAssignment(
+  cooperativeId: number,
+  assignedSlots: number,
+): Promise<AdminAdvertisingOverview> {
+  return request(`/api/v1/admin/advertising/assignments/${cooperativeId}`, {
     method: 'PUT',
-    body: JSON.stringify({ maxSlots }),
+    body: JSON.stringify({ assignedSlots }),
   });
 }

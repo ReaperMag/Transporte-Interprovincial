@@ -9,13 +9,14 @@ from app.core.config import settings
 from app.modules.advertising.card_validation import validate_simulated_mastercard
 from app.modules.advertising.models import (
     AdvertisementStatus,
-    AdvertisingConfiguration,
     AdvertisingPaymentMethod,
     AdvertisingPaymentStatus,
+    CooperativeAdvertisingAssignment,
     RouteAdvertisement,
     RouteAdvertisementPayment,
     RouteAdvertisementPaymentAttempt,
 )
+from app.modules.accounts.models import Account
 from app.modules.cooperatives.models import Cooperative
 from app.modules.routes.models import Route
 from app.modules.trips.service import search_trips
@@ -48,7 +49,7 @@ class InvalidSimulatedPaymentError(Exception):
     pass
 
 
-class AdvertisingLimitBelowCurrentUsageError(Exception):
+class CooperativeNotFoundError(Exception):
     pass
 
 
@@ -69,6 +70,7 @@ def expire_advertisements(db: Session, now: datetime | None = None) -> int:
             RouteAdvertisement.expires_at <= (now or _now()),
         )
         .values(status=AdvertisementStatus.EXPIRED)
+        .execution_options(synchronize_session="fetch")
     ).rowcount
     if expired:
         db.commit()
@@ -132,70 +134,104 @@ def eligible_routes(db: Session, cooperative_id: int) -> list[dict]:
     ]
 
 
-def _slot_usage(db: Session, cooperative_id: int) -> int:
+def _slot_usage(
+    db: Session,
+    cooperative_id: int,
+    now: datetime | None = None,
+) -> int:
+    now = now or _now()
     return db.scalar(
-        select(func.count(RouteAdvertisement.id)).where(
+        select(func.count(RouteAdvertisement.id))
+        .join(RouteAdvertisement.payment)
+        .where(
             RouteAdvertisement.cooperative_id == cooperative_id,
-            RouteAdvertisement.status.in_(
-                (AdvertisementStatus.PENDING, AdvertisementStatus.ACTIVE)
-            ),
-            or_(
-                RouteAdvertisement.expires_at.is_(None),
-                RouteAdvertisement.expires_at > _now(),
-            ),
+            RouteAdvertisement.status == AdvertisementStatus.ACTIVE,
+            RouteAdvertisementPayment.status == AdvertisingPaymentStatus.APPROVED,
+            RouteAdvertisement.starts_at <= now,
+            RouteAdvertisement.expires_at > now,
         )
     ) or 0
 
 
-def _advertising_configuration(db: Session) -> AdvertisingConfiguration:
-    configuration = db.get(AdvertisingConfiguration, 1)
-    if configuration is None:
-        configuration = AdvertisingConfiguration(
-            id=1,
-            max_slots_per_cooperative=settings.advertising_max_slots_per_cooperative,
+def _assignment(
+    db: Session,
+    cooperative_id: int,
+) -> CooperativeAdvertisingAssignment | None:
+    return db.scalar(
+        select(CooperativeAdvertisingAssignment).where(
+            CooperativeAdvertisingAssignment.cooperative_id == cooperative_id
         )
-        db.add(configuration)
-        db.commit()
-        db.refresh(configuration)
-    return configuration
+    )
+
+
+def _lock_cooperative_assignment(
+    db: Session,
+    cooperative_id: int,
+) -> CooperativeAdvertisingAssignment | None:
+    db.commit()
+    if db.bind is not None and db.bind.dialect.name == "sqlite":
+        db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+    else:
+        db.scalar(
+            select(Cooperative.id)
+            .where(Cooperative.id == cooperative_id)
+            .with_for_update()
+        )
+    return db.scalar(
+        select(CooperativeAdvertisingAssignment)
+        .where(CooperativeAdvertisingAssignment.cooperative_id == cooperative_id)
+        .with_for_update()
+    )
+
+
+def _slot_summary(
+    db: Session,
+    cooperative_id: int,
+    now: datetime | None = None,
+) -> dict[str, int]:
+    assignment = _assignment(db, cooperative_id)
+    assigned = assignment.assigned_slots if assignment is not None else 0
+    occupied = _slot_usage(db, cooperative_id, now)
+    return {
+        "assigned_slots": assigned,
+        "occupied_slots": occupied,
+        "available_slots": max(0, assigned - occupied),
+    }
 
 
 def slot_limit(db: Session, cooperative_id: int) -> dict[str, int]:
     expire_advertisements(db)
-    maximum = _advertising_configuration(db).max_slots_per_cooperative
-    occupied = _slot_usage(db, cooperative_id)
-    return {
-        "max_slots": maximum,
-        "occupied_slots": occupied,
-        "available_slots": max(0, maximum - occupied),
-    }
+    return _slot_summary(db, cooperative_id)
 
 
-def update_slot_limit(db: Session, maximum: int) -> int:
-    if isinstance(maximum, bool) or maximum <= 0:
-        raise ValueError("El límite debe ser un entero positivo.")
+def update_cooperative_assignment(
+    db: Session,
+    cooperative_id: int,
+    assigned_slots: int,
+    administrator_id: int,
+) -> None:
+    if (
+        isinstance(assigned_slots, bool)
+        or not isinstance(assigned_slots, int)
+        or assigned_slots < 0
+    ):
+        raise ValueError("La asignación debe ser un número entero no negativo.")
     expire_advertisements(db)
-    over_limit = db.execute(
-        select(RouteAdvertisement.cooperative_id)
-        .where(
-            RouteAdvertisement.status.in_(
-                (AdvertisementStatus.PENDING, AdvertisementStatus.ACTIVE)
-            ),
-            or_(
-                RouteAdvertisement.expires_at.is_(None),
-                RouteAdvertisement.expires_at > _now(),
-            ),
+    assignment = _lock_cooperative_assignment(db, cooperative_id)
+    if db.get(Cooperative, cooperative_id) is None:
+        db.rollback()
+        raise CooperativeNotFoundError
+    if assignment is None:
+        assignment = CooperativeAdvertisingAssignment(
+            cooperative_id=cooperative_id,
+            assigned_slots=assigned_slots,
+            updated_by_account_id=administrator_id,
         )
-        .group_by(RouteAdvertisement.cooperative_id)
-        .having(func.count(RouteAdvertisement.id) > maximum)
-    ).first()
-    if over_limit is not None:
-        raise AdvertisingLimitBelowCurrentUsageError
-
-    configuration = _advertising_configuration(db)
-    configuration.max_slots_per_cooperative = maximum
+        db.add(assignment)
+    else:
+        assignment.assigned_slots = assigned_slots
+        assignment.updated_by_account_id = administrator_id
     db.commit()
-    return maximum
 
 
 def _advertisement_query():
@@ -269,10 +305,18 @@ def admin_overview(
     if filters:
         query = query.where(*filters)
     advertisements = db.scalars(query).unique().all()
-    cooperatives = db.scalars(
-        select(Cooperative).order_by(Cooperative.name)
+    assignment_rows = db.execute(
+        select(Cooperative, CooperativeAdvertisingAssignment, Account.email)
+        .outerjoin(
+            CooperativeAdvertisingAssignment,
+            CooperativeAdvertisingAssignment.cooperative_id == Cooperative.id,
+        )
+        .outerjoin(
+            Account,
+            Account.id == CooperativeAdvertisingAssignment.updated_by_account_id,
+        )
+        .order_by(Cooperative.name)
     ).all()
-    maximum = _advertising_configuration(db).max_slots_per_cooperative
     return {
         "items": [
             {
@@ -282,10 +326,29 @@ def admin_overview(
             for advertisement in advertisements
         ],
         "summary": summary,
-        "max_slots_per_cooperative": maximum,
+        "assignments": [
+            {
+                "id": assignment.id if assignment is not None else None,
+                "cooperative_id": cooperative.id,
+                "cooperative_name": cooperative.name,
+                **_slot_summary(db, cooperative.id, now),
+                "created_at": (
+                    _as_utc(assignment.created_at)
+                    if assignment is not None
+                    else None
+                ),
+                "updated_at": (
+                    _as_utc(assignment.updated_at)
+                    if assignment is not None
+                    else None
+                ),
+                "updated_by_email": administrator_email,
+            }
+            for cooperative, assignment, administrator_email in assignment_rows
+        ],
         "cooperatives": [
             {"id": cooperative.id, "name": cooperative.name}
-            for cooperative in cooperatives
+            for cooperative, _, _ in assignment_rows
         ],
     }
 
@@ -386,6 +449,8 @@ def process_simulated_payment(
     expiry_date: str,
     security_code: str,
 ) -> dict:
+    expire_advertisements(db)
+    _lock_cooperative_assignment(db, cooperative_id)
     advertisement = db.scalars(
         _advertisement_query().where(
             RouteAdvertisement.id == advertisement_id,
@@ -420,6 +485,12 @@ def process_simulated_payment(
         attempt.status = AdvertisingPaymentStatus.REJECTED
         db.commit()
         raise InvalidSimulatedPaymentError
+
+    if _slot_summary(db, cooperative_id, attempted_at)["available_slots"] <= 0:
+        payment.status = AdvertisingPaymentStatus.REJECTED
+        attempt.status = AdvertisingPaymentStatus.REJECTED
+        db.commit()
+        raise AdvertisementLimitReachedError
 
     payment.status = AdvertisingPaymentStatus.APPROVED
     payment.approved_at = attempted_at
@@ -539,6 +610,8 @@ def approve_advertisement_payment(
     approved_at: datetime | None = None,
 ) -> dict:
     """Activa una publicidad al aprobar su pago desde el flujo de pagos."""
+    expire_advertisements(db)
+    _lock_cooperative_assignment(db, cooperative_id)
     advertisement = db.scalars(
         _advertisement_query().where(
             RouteAdvertisement.id == advertisement_id,
@@ -558,6 +631,9 @@ def approve_advertisement_payment(
         start = start.replace(tzinfo=timezone.utc)
     else:
         start = start.astimezone(timezone.utc)
+    if _slot_summary(db, cooperative_id, start)["available_slots"] <= 0:
+        db.rollback()
+        raise AdvertisementLimitReachedError
     advertisement.payment.status = AdvertisingPaymentStatus.APPROVED
     advertisement.payment.approved_at = start
     advertisement.starts_at = start

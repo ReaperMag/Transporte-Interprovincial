@@ -267,7 +267,7 @@ export function CooperativeAdvertisingPage() {
         {slots && (
           <div className="cooperative-advertising__slot-card" aria-label="Espacios publicitarios">
             <strong>{slots.availableSlots} disponibles</strong>
-            <span>{slots.occupiedSlots} ocupados de {slots.maxSlots} permitidos</span>
+            <span>{slots.occupiedSlots} ocupados de {slots.assignedSlots} asignados</span>
           </div>
         )}
       </header>
@@ -317,7 +317,9 @@ export function CooperativeAdvertisingPage() {
               {step === 'routes' && (
                 slots?.availableSlots === 0 ? (
                   <p className="cooperative-advertising__empty">
-                    Alcanzaste el límite de espacios publicitarios. Cuando expire una contratación, podrás elegir otra ruta.
+                    {slots.assignedSlots === 0
+                      ? 'Tu cooperativa no tiene espacios asignados. Contacta al administrador para solicitar una asignación.'
+                      : 'No tienes espacios disponibles. Cuando venza una publicidad activa, podrás contratar otra ruta.'}
                   </p>
                 ) : routes.length === 0 ? (
                   <p className="cooperative-advertising__empty">

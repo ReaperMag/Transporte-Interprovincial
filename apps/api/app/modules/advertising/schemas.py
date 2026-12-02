@@ -53,13 +53,13 @@ class AdvertisingDailyRate(AdvertisingSchema):
 
 
 class AdvertisingSlotLimit(AdvertisingSchema):
-    max_slots: int
+    assigned_slots: int
     occupied_slots: int
     available_slots: int
 
 
-class AdvertisingSlotLimitUpdate(AdvertisingSchema):
-    max_slots: int = Field(strict=True, gt=0)
+class AdvertisingAssignmentUpdate(AdvertisingSchema):
+    assigned_slots: int = Field(strict=True, ge=0)
 
 
 class EligibleAdvertisingRoute(AdvertisingSchema):
@@ -145,8 +145,20 @@ class AdvertisingCooperativeOption(AdvertisingSchema):
     name: str
 
 
+class AdvertisingAdminAssignment(AdvertisingSchema):
+    id: int | None
+    cooperative_id: int
+    cooperative_name: str
+    assigned_slots: int
+    occupied_slots: int
+    available_slots: int
+    created_at: datetime | None
+    updated_at: datetime | None
+    updated_by_email: str | None
+
+
 class AdvertisingAdminOverview(AdvertisingSchema):
     items: list[AdvertisingAdminItem]
     summary: AdvertisingAdminSummary
-    max_slots_per_cooperative: int
+    assignments: list[AdvertisingAdminAssignment]
     cooperatives: list[AdvertisingCooperativeOption]

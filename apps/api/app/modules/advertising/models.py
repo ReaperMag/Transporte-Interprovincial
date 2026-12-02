@@ -1,12 +1,14 @@
 import enum
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -19,6 +21,9 @@ from app.modules.cooperatives.models import Cooperative
 from app.modules.routes.models import Route
 from app.shared.base_model import BaseModel, str_enum
 from app.shared.tenant_model import TenantModel
+
+if TYPE_CHECKING:
+    from app.modules.accounts.models import Account
 
 
 class AdvertisementStatus(enum.StrEnum):
@@ -139,15 +144,33 @@ class RouteAdvertisementPaymentAttempt(BaseModel):
     payment: Mapped[RouteAdvertisementPayment] = relationship(back_populates="attempts")
 
 
-class AdvertisingConfiguration(BaseModel):
-    """Configuración global persistida para la contratación publicitaria."""
+class CooperativeAdvertisingAssignment(BaseModel):
+    """Espacios publicitarios asignados individualmente a una cooperativa."""
 
-    __tablename__ = "advertising_configuration"
+    __tablename__ = "cooperative_advertising_assignments"
     __table_args__ = (
         CheckConstraint(
-            "max_slots_per_cooperative > 0",
-            name="ck_advertising_config_positive_slots",
+            "assigned_slots >= 0",
+            name="ck_cooperative_advertising_slots_nonnegative",
+        ),
+        UniqueConstraint(
+            "cooperative_id",
+            name="uq_cooperative_advertising_assignment_cooperative",
         ),
     )
 
-    max_slots_per_cooperative: Mapped[int] = mapped_column(nullable=False)
+    cooperative_id: Mapped[int] = mapped_column(
+        ForeignKey("cooperatives.id", ondelete="CASCADE"), index=True
+    )
+    assigned_slots: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    updated_by_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True
+    )
+
+    cooperative: Mapped[Cooperative] = relationship()
+    updated_by: Mapped["Account | None"] = relationship(
+        "Account",
+        foreign_keys=[updated_by_account_id],
+    )

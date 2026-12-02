@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   getAdminAdvertising,
-  updateAdminAdvertisingLimit,
+  updateAdminAdvertisingAssignment,
   type AdminAdvertisingOverview,
   type AdvertisingFilters,
 } from '../services/advertising.service';
@@ -21,6 +21,12 @@ function formatDate(value: string | null): string {
     : '—';
 }
 
+function formatDateTime(value: string | null): string {
+  return value
+    ? new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+    : 'Sin asignación';
+}
+
 function statusName(value: string): string {
   return {
     pending: 'Pendiente',
@@ -31,12 +37,19 @@ function statusName(value: string): string {
   }[value] ?? value;
 }
 
+function assignmentDraftsFor(overview: AdminAdvertisingOverview): Record<number, string> {
+  return Object.fromEntries(
+    overview.assignments.map((item) => [item.cooperativeId, String(item.assignedSlots)]),
+  );
+}
+
 export function AdvertisingAdminPage() {
   const [overview, setOverview] = useState<AdminAdvertisingOverview | null>(null);
   const [filters, setFilters] = useState<AdvertisingFilters>(noFilters);
-  const [limitDraft, setLimitDraft] = useState('');
+  const [assignmentDrafts, setAssignmentDrafts] = useState<Record<number, string>>({});
+  const [assignmentSearch, setAssignmentSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [savingLimit, setSavingLimit] = useState(false);
+  const [savingAssignmentId, setSavingAssignmentId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -45,7 +58,7 @@ export function AdvertisingAdminPage() {
     getAdminAdvertising(noFilters, controller.signal)
       .then((result) => {
         setOverview(result);
-        setLimitDraft(String(result.maxSlotsPerCooperative));
+        setAssignmentDrafts(assignmentDraftsFor(result));
       })
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted) {
@@ -63,7 +76,9 @@ export function AdvertisingAdminPage() {
     setError(null);
     setLoading(true);
     try {
-      setOverview(await getAdminAdvertising(filters));
+      const result = await getAdminAdvertising(filters);
+      setOverview(result);
+      setAssignmentDrafts(assignmentDraftsFor(result));
     } catch (loadError: unknown) {
       setError(loadError instanceof Error ? loadError.message : 'No se pudo filtrar el historial.');
     } finally {
@@ -76,7 +91,9 @@ export function AdvertisingAdminPage() {
     setError(null);
     setLoading(true);
     try {
-      setOverview(await getAdminAdvertising(noFilters));
+      const result = await getAdminAdvertising(noFilters);
+      setOverview(result);
+      setAssignmentDrafts(assignmentDraftsFor(result));
     } catch (loadError: unknown) {
       setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar el historial.');
     } finally {
@@ -84,22 +101,44 @@ export function AdvertisingAdminPage() {
     }
   }
 
-  async function saveLimit(event: FormEvent<HTMLFormElement>) {
+  async function saveAssignment(
+    event: FormEvent<HTMLFormElement>,
+    cooperativeId: number,
+  ) {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    setSavingLimit(true);
+    const draft = assignmentDrafts[cooperativeId] ?? '';
+    const assignedSlots = Number(draft);
+    if (!draft.trim() || !Number.isInteger(assignedSlots) || assignedSlots < 0) {
+      setError('La asignación debe ser un número entero igual o mayor que cero.');
+      return;
+    }
+
+    setSavingAssignmentId(cooperativeId);
     try {
-      const updated = await updateAdminAdvertisingLimit(Number(limitDraft));
-      setOverview(await getAdminAdvertising(filters));
-      setLimitDraft(String(updated.maxSlotsPerCooperative));
-      setNotice('El límite global de espacios fue actualizado.');
+      await updateAdminAdvertisingAssignment(cooperativeId, assignedSlots);
+      const result = await getAdminAdvertising(filters);
+      setOverview(result);
+      setAssignmentDrafts(assignmentDraftsFor(result));
+      const savedAssignment = result.assignments.find(
+        (item) => item.cooperativeId === cooperativeId,
+      );
+      setNotice(
+        savedAssignment && savedAssignment.occupiedSlots > savedAssignment.assignedSlots
+          ? `Asignación actualizada. Se conservan ${savedAssignment.occupiedSlots} publicidades vigentes; no se cancelarán, pero no habrá nuevas activaciones hasta liberar espacios.`
+          : 'La asignación de espacios fue actualizada.',
+      );
     } catch (saveError: unknown) {
-      setError(saveError instanceof Error ? saveError.message : 'No se pudo actualizar el límite.');
+      setError(saveError instanceof Error ? saveError.message : 'No se pudo actualizar la asignación.');
     } finally {
-      setSavingLimit(false);
+      setSavingAssignmentId(null);
     }
   }
+
+  const matchingAssignments = overview?.assignments.filter((item) =>
+    item.cooperativeName.toLocaleLowerCase('es').includes(assignmentSearch.trim().toLocaleLowerCase('es')),
+  ) ?? [];
 
   return (
     <section className="advertising-admin" aria-labelledby="advertising-admin-title">
@@ -107,7 +146,7 @@ export function AdvertisingAdminPage() {
         <div>
           <p className="advertising-admin__eyebrow">Gestión comercial</p>
           <h1 id="advertising-admin-title">Publicidad y pagos</h1>
-          <p>Consulta contrataciones por ruta, revisa los pagos y administra el límite global.</p>
+          <p>Consulta contrataciones, revisa pagos y administra espacios por cooperativa.</p>
         </div>
       </header>
 
@@ -122,23 +161,86 @@ export function AdvertisingAdminPage() {
             <article><span>Pagos rechazados</span><strong>{overview.summary.rejectedPayments}</strong></article>
           </section>
 
-          <section className="advertising-admin__limit" aria-labelledby="advertising-limit-title">
-            <div>
-              <h2 id="advertising-limit-title">Límite global de espacios</h2>
-              <p>Se aplica a cada cooperativa. No puede reducirse por debajo del uso actual de ninguna de ellas.</p>
+          <section className="advertising-admin__assignments" aria-labelledby="advertising-assignments-title">
+            <div className="advertising-admin__section-heading">
+              <div>
+                <h2 id="advertising-assignments-title">Espacios por cooperativa</h2>
+                <p>Una reducción no cancela publicidades activas; bloquea nuevas activaciones hasta liberar espacios.</p>
+              </div>
+              <label className="advertising-admin__assignment-search">
+                Buscar cooperativa
+                <input
+                  onChange={(event) => setAssignmentSearch(event.target.value)}
+                  placeholder="Nombre de la cooperativa"
+                  type="search"
+                  value={assignmentSearch}
+                />
+              </label>
             </div>
-            <form onSubmit={(event) => void saveLimit(event)}>
-              <label htmlFor="advertising-slot-limit">Espacios por cooperativa</label>
-              <input
-                id="advertising-slot-limit"
-                min={1}
-                onChange={(event) => setLimitDraft(event.target.value)}
-                required
-                type="number"
-                value={limitDraft}
-              />
-              <button disabled={savingLimit || !limitDraft} type="submit">{savingLimit ? 'Guardando...' : 'Guardar límite'}</button>
-            </form>
+            {matchingAssignments.length === 0 ? (
+              <p className="advertising-admin__empty">No se encontraron cooperativas.</p>
+            ) : (
+              <div className="advertising-admin__table-wrap">
+                <table className="advertising-admin__assignment-table">
+                  <thead>
+                    <tr>
+                      <th>Cooperativa</th>
+                      <th>Asignados</th>
+                      <th>Ocupados</th>
+                      <th>Disponibles</th>
+                      <th>Último cambio</th>
+                      <th>Administrador</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matchingAssignments.map((item) => (
+                      <tr key={item.cooperativeId}>
+                        <td><strong>{item.cooperativeName}</strong></td>
+                        <td>
+                          <form
+                            className="advertising-admin__assignment-form"
+                            id={`assignment-${item.cooperativeId}`}
+                            onSubmit={(event) => void saveAssignment(event, item.cooperativeId)}
+                          >
+                            <input
+                              aria-label={`Espacios asignados a ${item.cooperativeName}`}
+                              min={0}
+                              onChange={(event) => setAssignmentDrafts({
+                                ...assignmentDrafts,
+                                [item.cooperativeId]: event.target.value,
+                              })}
+                              required
+                              step={1}
+                              type="number"
+                              value={assignmentDrafts[item.cooperativeId] ?? ''}
+                            />
+                          </form>
+                        </td>
+                        <td>{item.occupiedSlots}</td>
+                        <td>
+                          <strong>{item.availableSlots}</strong>
+                          {item.occupiedSlots > item.assignedSlots && (
+                            <span className="advertising-admin__over-assigned">Sobreasignada</span>
+                          )}
+                        </td>
+                        <td>{formatDateTime(item.updatedAt ?? item.createdAt)}</td>
+                        <td>{item.updatedByEmail ?? 'Sin registro'}</td>
+                        <td>
+                          <button
+                            disabled={savingAssignmentId !== null || !assignmentDrafts[item.cooperativeId]?.trim()}
+                            form={`assignment-${item.cooperativeId}`}
+                            type="submit"
+                          >
+                            {savingAssignmentId === item.cooperativeId ? 'Guardando...' : 'Guardar'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <section className="advertising-admin__history" aria-labelledby="advertising-history-admin-title">
