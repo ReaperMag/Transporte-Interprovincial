@@ -285,13 +285,7 @@ export function PassengerProfilePage() {
           </div>
         </div>
 
-        <div className="passenger-profile__card">
-          <h2>Guardar información</h2>
-          <p className="passenger-profile__description">
-            No necesitas modificar todos los campos. Solo se enviarán los valores que hayan
-            cambiado.
-          </p>
-
+        <div className="passenger-profile__actions">
           {error && (
             <p className="passenger-profile__error" role="alert">
               {error}
