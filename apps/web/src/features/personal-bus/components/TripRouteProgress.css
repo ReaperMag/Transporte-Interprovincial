@@ -1,0 +1,224 @@
+.trip-route {
+  margin: 0 0 20px;
+  padding: 18px 20px 20px;
+  border: 1px solid #d4e4e6;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(23, 70, 79, 0.08);
+}
+.trip-route__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.trip-route__heading > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+}
+.trip-route__heading strong {
+  color: #12343b;
+  font-size: 1rem;
+}
+.trip-route__heading small {
+  grid-column: 2;
+  color: #5d7379;
+  font-size: 0.8rem;
+}
+.trip-route__live {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #21a17a;
+  box-shadow: 0 0 0 0 rgba(33, 161, 122, 0.5);
+  animation: trip-route-live 1.8s ease-out infinite;
+}
+.trip-route__count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #dceff0;
+  color: #0e5a6b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.trip-route__scene {
+  overflow-x: auto;
+  border-radius: 14px;
+}
+.trip-route__svg {
+  display: block;
+  min-width: 640px;
+  width: 100%;
+  height: auto;
+  border-radius: 14px 14px 0 0;
+}
+.trip-route__labels {
+  position: relative;
+  min-width: 640px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 0 0 14px 14px;
+  background: #f3f8f8;
+}
+.trip-route__label {
+  position: absolute;
+  top: 6px;
+  display: grid;
+  justify-items: center;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.trip-route__label strong {
+  color: #12343b;
+  font-size: 0.82rem;
+}
+.trip-route__label small {
+  color: #7a8b90;
+  font-size: 0.7rem;
+}
+.trip-route__label--next small {
+  color: #c4620c;
+  font-weight: 700;
+}
+.trip-route__label--completed small {
+  color: #168c69;
+}
+.trip-route__label:first-child {
+  transform: translateX(-20%);
+}
+.trip-route__label:last-child {
+  transform: translateX(-80%);
+}
+
+/* Paradas */
+.trip-route__stop--completed path:first-of-type {
+  fill: #21a17a;
+}
+.trip-route__stop--next path:first-of-type {
+  fill: #f28c28;
+}
+.trip-route__stop--pending path:first-of-type {
+  fill: #94a7ab;
+}
+.trip-route__stop--next {
+  animation: trip-route-pin 1.4s ease-in-out infinite;
+}
+.trip-route__pulse {
+  fill: #f28c28;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: trip-route-pulse 1.6s ease-out infinite;
+}
+
+/* Movimiento */
+.trip-route__bus-track {
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.trip-route__bus {
+  animation: trip-route-bounce 0.6s ease-in-out infinite;
+}
+.trip-route__wheel {
+  animation: trip-route-spin 0.7s linear infinite;
+}
+.trip-route__lane {
+  animation: trip-route-lane 0.9s linear infinite;
+}
+.trip-route__cloud--slow {
+  animation: trip-route-cloud 40s linear infinite;
+}
+.trip-route__cloud--fast {
+  animation: trip-route-cloud 28s linear infinite;
+}
+.trip-route__sun-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: trip-route-glow 4s ease-in-out infinite;
+}
+.trip-route__smoke circle {
+  fill: #c9d3d6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: trip-route-smoke 1.5s ease-out infinite;
+}
+.trip-route__smoke circle:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.trip-route__smoke circle:nth-child(3) {
+  animation-delay: 1s;
+}
+
+@keyframes trip-route-live {
+  70% {
+    box-shadow: 0 0 0 8px rgba(33, 161, 122, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(33, 161, 122, 0);
+  }
+}
+@keyframes trip-route-pin {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes trip-route-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes trip-route-bounce {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes trip-route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes trip-route-lane {
+  to {
+    stroke-dashoffset: 48;
+  }
+}
+@keyframes trip-route-cloud {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(1000px);
+  }
+}
+@keyframes trip-route-glow {
+  50% {
+    transform: scale(1.15);
+  }
+}
+@keyframes trip-route-smoke {
+  from {
+    opacity: 0.8;
+    transform: translate(0, 0) scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-26px, -14px) scale(1.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-route *,
+  .trip-route__live {
+    animation: none !important;
+    transition: none !important;
+  }
+}
