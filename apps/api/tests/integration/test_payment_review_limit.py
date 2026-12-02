@@ -288,3 +288,18 @@ def test_receipts_of_trips_leaving_within_an_hour_are_marked(payments):
 
     assert [item["id"] for item in pending] == [payment["id"]]
     assert pending[0]["departsSoon"] is True
+
+
+def test_releasing_expired_reviews_works_with_a_session_without_autoflush(payments):
+    """La aplicación usa sesiones sin autoflush; no debe fallar al liberar una revisión vencida."""
+    from app.modules.reservations.service import release_expired_reservations
+
+    client, engine, data = payments
+    payment = reservation_in_review(client, data)
+    set_review_deadline(engine, payment["reservationId"], now() - timedelta(minutes=1))
+
+    with Session(engine, autoflush=False) as db:
+        assert release_expired_reservations(db) == 1
+
+    with Session(engine) as db:
+        assert db.get(Reservation, payment["reservationId"]).status == "cancelled"
