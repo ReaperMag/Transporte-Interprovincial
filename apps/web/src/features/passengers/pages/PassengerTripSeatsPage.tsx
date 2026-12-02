@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BusSeatMap } from '../../buses/components/BusSeatMap';
 import '../../buses/components/TransportTheme.css';
 import type { BusTemplate } from '../../buses/types/busTemplate.types';
+import { getPassengerProfile, type PassengerProfile } from '../services/passenger.service';
 import { getTripSeats, type TripSeatsResponse } from '../services/trip-seats.service';
 import './PassengerTripSeatsPage.css';
 import {
@@ -99,6 +100,8 @@ export function PassengerTripSeatsPage() {
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
   const [paymentInfoError, setPaymentInfoError] = useState<string | null>(null);
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
+  // Perfil de la cuenta para ofrecer «Usar mis datos». Si no se puede cargar, no se ofrece.
+  const [profile, setProfile] = useState<PassengerProfile | null>(null);
 
   // Consultar los asientos del viaje.
   useEffect(() => {
@@ -143,6 +146,20 @@ export function PassengerTripSeatsPage() {
       active = false;
     };
   }, [validTrip, tripId, originCityId, destinationCityId]);
+
+  useEffect(() => {
+    let active = true;
+    void getPassengerProfile()
+      .then((result) => {
+        if (active) setProfile(result.hasPassengerProfile ? result : null);
+      })
+      .catch(() => {
+        // El formulario se puede llenar a mano, así que no se muestra ningún error.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +260,52 @@ export function PassengerTripSeatsPage() {
         [field]: value,
       },
     }));
+  }
+
+  // Asiento donde ya están los datos de la cuenta; solo se pueden usar en uno.
+  const ownerSeat = profile?.idNumber
+    ? selectedSeats.find(
+        (seat) => (passengerForms[seat.seatId]?.idNumber ?? '') === profile.idNumber,
+      )
+    : undefined;
+
+  // Cargar los datos de la cuenta en el formulario de un asiento.
+  function fillFromProfile(seatId: number) {
+    if (!profile) return;
+
+    const current = passengerForms[seatId] ?? emptyPassenger;
+    const hasTypedData = [
+      current.idNumber,
+      current.firstName,
+      current.lastName,
+      current.birthDate,
+      current.phone,
+      current.email,
+    ].some((value) => value.trim() !== '');
+    if (
+      hasTypedData &&
+      !window.confirm('Se reemplazarán los datos escritos en este asiento. ¿Continuar?')
+    ) {
+      return;
+    }
+
+    const categories: PassengerCategory[] = ['regular', 'minor', 'senior', 'disability'];
+    const profileCategory = categories.find((category) => category === profile.category);
+
+    setPassengerForms((forms) => ({
+      ...forms,
+      [seatId]: {
+        idNumber: profile.idNumber ?? '',
+        firstName: profile.firstName ?? '',
+        lastName: profile.lastName ?? '',
+        // Si el perfil no tiene estos datos, se conserva lo que ya estaba escrito.
+        birthDate: profile.birthDate ?? current.birthDate,
+        phone: profile.phone ?? current.phone,
+        email: profile.email,
+        category: profileCategory ?? 'regular',
+      },
+    }));
+    setSubmitError(null);
   }
 
   // Procesar reserva o compra directa del boleto.
@@ -649,6 +712,29 @@ export function PassengerTripSeatsPage() {
                         Pasajero del asiento {seat.number} · Piso {seat.floor}
                       </strong>
                     </legend>
+
+                    {profile && (
+                      <div className="passenger-trip-seats__profile-fill">
+                        <button
+                          type="button"
+                          className="passenger-trip-seats__use-profile"
+                          disabled={Boolean(reservation) || Boolean(ownerSeat)}
+                          onClick={() => fillFromProfile(seat.seatId)}
+                        >
+                          Usar mis datos
+                        </button>
+                        {ownerSeat?.seatId === seat.seatId && (
+                          <span className="passenger-trip-seats__profile-hint">
+                            Tus datos están cargados en este asiento.
+                          </span>
+                        )}
+                        {ownerSeat && ownerSeat.seatId !== seat.seatId && (
+                          <span className="passenger-trip-seats__profile-hint">
+                            Ya usaste tus datos en el asiento {ownerSeat.number}.
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div
                       style={{

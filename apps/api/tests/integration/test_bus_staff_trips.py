@@ -1,9 +1,15 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from pathlib import Path
+import subprocess
+import sys
+from threading import Barrier
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
+from app.core.database import create_schema_tables
 from app.core.security import hash_password
 from app.modules.accounts.models import Account, AccountType
 from app.modules.notifications.models import Notification, NotificationEvent
@@ -16,7 +22,13 @@ from app.modules.roles_permissions.seed import (
 from app.modules.sales.models import Payment, PaymentStatus
 from app.modules.staff.models import Staff, StaffPosition
 from app.modules.tickets.models import Ticket, TicketStatus
-from app.modules.trips.models import Trip, TripStatus
+from app.modules.trips.bus_staff_service import (
+    BusStaffTripConflictError,
+    build_trip_detail,
+    register_next_stop_arrival,
+)
+from app.modules.trips.itinerary import ensure_trip_itinerary_schema, snapshot_trip_stops
+from app.modules.trips.models import Trip, TripStatus, TripStop
 from app.modules.trips.service import ECUADOR_TIMEZONE
 from test_payments import payments, reserve_online, upload_receipt  # noqa: F401
 from test_reservations import (  # noqa: F401
@@ -172,6 +184,11 @@ def test_bus_staff_cannot_see_trips_of_another_bus(bus_trip):
 
     assert client.get(TRIPS_URL).status_code == 409
     assert client.get(f"{TRIPS_URL}/{data['trip_id']}").status_code == 409
+    assert client.post(
+        f"{TRIPS_URL}/{data['trip_id']}/stops/arrival",
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    ).status_code == 409
 
 
 @pytest.mark.parametrize("email", ["oficina@andina.ec", "ana@example.com"])
@@ -182,6 +199,11 @@ def test_only_bus_staff_controls_trips(bus_trip, email):
     assert client.get(TRIPS_URL).status_code == 403
     assert client.post(
         f"{TRIPS_URL}/{data['trip_id']}/boarding", headers=ORIGIN
+    ).status_code == 403
+    assert client.post(
+        f"{TRIPS_URL}/{data['trip_id']}/stops/arrival",
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
     ).status_code == 403
 
 
@@ -455,23 +477,299 @@ def test_trip_must_be_boarding_to_start(bus_trip):
     assert response.status_code == 409
 
 
-def test_driver_advances_stops_in_order_during_active_trip(bus_trip):
+def test_stop_arrivals_follow_the_route_and_are_recorded_once(bus_trip):
+    client, engine, data = bus_trip
+    login(client, DRIVER)
+    trip_url = f"{TRIPS_URL}/{data['trip_id']}"
+    arrival_url = f"{trip_url}/stops/arrival"
+    assert client.post(f"{trip_url}/boarding", headers=ORIGIN).status_code == 200
+    assert client.post(f"{trip_url}/start", headers=ORIGIN).status_code == 200
+
+    before = client.get(trip_url).json()["stops"]
+    assert [stop["cityName"] for stop in before] == ["Latacunga", "Ambato"]
+    assert [stop["isNext"] for stop in before] == [True, False]
+
+    skipped = client.post(
+        arrival_url,
+        json={"expectedNextStopOrder": 2},
+        headers=ORIGIN,
+    )
+    assert skipped.status_code == 409
+
+    first = client.post(
+        arrival_url,
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    )
+    assert first.status_code == 200, first.text
+    first_stops = first.json()["stops"]
+    assert first_stops[0]["arrivalAt"] is not None
+    assert first_stops[0]["arrivedByName"] == "Carlos Conductor"
+    assert [stop["isNext"] for stop in first_stops] == [False, True]
+
+    replay = client.post(
+        arrival_url,
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    )
+    assert replay.status_code == 409
+    assert client.get(trip_url).json()["stops"][1]["arrivalAt"] is None
+
+    second = client.post(
+        arrival_url,
+        json={"expectedNextStopOrder": 2},
+        headers=ORIGIN,
+    )
+    assert second.status_code == 200, second.text
+    assert all(stop["arrivalAt"] is not None for stop in second.json()["stops"])
+    assert not any(stop["isNext"] for stop in second.json()["stops"])
+
+    with Session(engine) as db:
+        rows = list(
+            db.scalars(
+                select(TripStop).where(TripStop.trip_id == data["trip_id"])
+            ).all()
+        )
+        assert [row.stop_order for row in rows] == [1, 2]
+        assert all(row.arrival_at is not None and row.arrived_by_id is not None for row in rows)
+
+
+def test_stop_arrival_requires_an_in_progress_trip(bus_trip):
     client, _, data = bus_trip
-    start_boarding(client, data)
-    assert client.post(f"{TRIPS_URL}/{data['trip_id']}/start", headers=ORIGIN).status_code == 200
+    login(client, DRIVER)
+    arrival_url = f"{TRIPS_URL}/{data['trip_id']}/stops/arrival"
 
-    detail = client.get(f"{TRIPS_URL}/{data['trip_id']}").json()
-    assert detail["currentStopIndex"] == 0
-    assert len(detail["stops"]) >= 2
+    scheduled = client.post(
+        arrival_url, json={"expectedNextStopOrder": 1}, headers=ORIGIN
+    )
+    assert scheduled.status_code == 409
 
-    for expected_index in range(1, len(detail["stops"])):
-        advanced = client.post(f"{TRIPS_URL}/{data['trip_id']}/next-stop", headers=ORIGIN)
-        assert advanced.status_code == 200, advanced.text
-        assert advanced.json()["currentStopIndex"] == expected_index
+    assert client.post(
+        f"{TRIPS_URL}/{data['trip_id']}/boarding", headers=ORIGIN
+    ).status_code == 200
+    boarding = client.post(
+        arrival_url, json={"expectedNextStopOrder": 1}, headers=ORIGIN
+    )
+    assert boarding.status_code == 409
 
-    finished_route = client.post(f"{TRIPS_URL}/{data['trip_id']}/next-stop", headers=ORIGIN)
-    assert finished_route.status_code == 409
-    assert "destino final" in finished_route.json()["detail"]
+
+def test_trip_without_intermediate_stops_cannot_record_arrivals(bus_trip):
+    client, engine, data = bus_trip
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        trip.frequency.route.stops.clear()
+        db.commit()
+
+    login(client, DRIVER)
+    trip_url = f"{TRIPS_URL}/{data['trip_id']}"
+    assert client.post(f"{trip_url}/boarding", headers=ORIGIN).status_code == 200
+    assert client.post(f"{trip_url}/start", headers=ORIGIN).status_code == 200
+    response = client.post(
+        f"{trip_url}/stops/arrival",
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    )
+
+    assert response.status_code == 409
+    assert "no tiene paradas intermedias" in response.json()["detail"]
+
+
+def test_itinerary_backfill_is_idempotent_and_survives_route_changes(bus_trip):
+    _, engine, data = bus_trip
+
+    arrival_time = datetime.now()
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        snapshot_trip_stops(db, trip)
+        db.flush()
+        staff = db.scalar(select(Staff).where(Staff.id_number == "1700000019"))
+        stops = list(
+            db.scalars(
+                select(TripStop)
+                .where(TripStop.trip_id == trip.id)
+                .order_by(TripStop.stop_order)
+            ).all()
+        )
+        assert len(stops) == 2
+        stops[0].arrival_at = arrival_time
+        stops[0].arrived_by_id = staff.id
+        db.delete(stops[1])
+        db.commit()
+
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE trips DROP COLUMN itinerary_snapshot_at"))
+    ensure_trip_itinerary_schema(engine)
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        backfilled = list(
+            db.scalars(
+                select(TripStop)
+                .where(TripStop.trip_id == trip.id)
+                .order_by(TripStop.stop_order)
+            ).all()
+        )
+        original_city_ids = [stop.city_id for stop in backfilled]
+        assert len(original_city_ids) == 2
+        assert [stop.stop_order for stop in backfilled] == [1, 2]
+        assert backfilled[0].arrival_at == arrival_time
+        assert backfilled[0].arrived_by_id is not None
+        assert backfilled[1].arrival_at is None
+        trip.frequency.route.stops.clear()
+        db.commit()
+
+    ensure_trip_itinerary_schema(engine)
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        persisted = list(
+            db.scalars(
+                select(TripStop)
+                .where(TripStop.trip_id == trip.id)
+                .order_by(TripStop.stop_order)
+            ).all()
+        )
+        assert [stop.city_id for stop in persisted] == original_city_ids
+        assert [stop.stop_order for stop in persisted] == [1, 2]
+        assert persisted[0].arrival_at == arrival_time
+        assert persisted[0].arrived_by_id is not None
+        assert trip.itinerary_snapshot_at is not None
+
+
+def test_concurrent_schema_initialization_is_serialized(tmp_path):
+    database_path = tmp_path / "schema-init.db"
+    ready_path = tmp_path / "ready"
+    ready_path.mkdir()
+    worker_script = """
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+from sqlalchemy import create_engine
+
+from app.core.database import create_schema_tables
+from app.modules.trips.itinerary import ensure_trip_itinerary_schema
+
+database_path, ready_path = sys.argv[1:]
+ready = Path(ready_path)
+(ready / uuid4().hex).touch()
+deadline = time.monotonic() + 30
+while len(list(ready.iterdir())) < 2:
+    if time.monotonic() >= deadline:
+        raise TimeoutError("Second schema initializer did not start")
+    time.sleep(0.01)
+
+engine = create_engine(f"sqlite:///{database_path}")
+try:
+    create_schema_tables(engine)
+    ensure_trip_itinerary_schema(engine)
+finally:
+    engine.dispose()
+"""
+    api_path = Path(__file__).parents[2]
+
+    def initialize_schema():
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                worker_script,
+                str(database_path),
+                str(ready_path),
+            ],
+            cwd=api_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: initialize_schema(), range(2)))
+
+    assert all(result.returncode == 0 for result in results), [
+        result.stderr for result in results
+    ]
+
+    engine = create_engine(f"sqlite:///{database_path}")
+    try:
+        assert "itinerary_snapshot_at" in {
+            column["name"] for column in inspect(engine).get_columns("trips")
+        }
+    finally:
+        engine.dispose()
+
+
+def test_arrival_detail_is_fresh_without_expiring_the_session(bus_trip):
+    _, engine, data = bus_trip
+    with Session(engine, expire_on_commit=False) as db:
+        trip = db.get(Trip, data["trip_id"])
+        trip.status = TripStatus.IN_PROGRESS
+        snapshot_trip_stops(db, trip)
+        db.commit()
+        staff = db.scalar(select(Staff).where(Staff.id_number == "1700000019"))
+
+        updated_trip = register_next_stop_arrival(db, staff, trip.id, 1)
+        detail = build_trip_detail(db, updated_trip)
+
+    assert detail.stops[0].arrivalAt is not None
+    assert detail.stops[0].isNext is False
+    assert detail.stops[1].isNext is True
+
+
+def test_concurrent_stop_arrival_requests_only_record_once(bus_trip, tmp_path):
+    _, source_engine, data = bus_trip
+    with Session(source_engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        trip.status = TripStatus.IN_PROGRESS
+        snapshot_trip_stops(db, trip)
+        db.commit()
+        staff_id = db.scalar(
+            select(Staff.id).where(Staff.id_number == "1700000019")
+        )
+
+    database_path = tmp_path / "concurrent-arrivals.sqlite"
+    engine = create_engine(
+        f"sqlite+pysqlite:///{database_path}",
+        connect_args={"check_same_thread": False},
+    )
+    source_connection = source_engine.raw_connection()
+    destination_connection = engine.raw_connection()
+    try:
+        source_connection.driver_connection.backup(
+            destination_connection.driver_connection
+        )
+    finally:
+        source_connection.close()
+        destination_connection.close()
+
+    barrier = Barrier(2)
+
+    def arrive() -> str:
+        with Session(engine) as db:
+            staff = db.get(Staff, staff_id)
+            barrier.wait(timeout=5)
+            try:
+                register_next_stop_arrival(db, staff, data["trip_id"], 1)
+            except BusStaffTripConflictError:
+                return "conflict"
+            return "recorded"
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(lambda _: arrive(), range(2)))
+        assert sorted(results) == ["conflict", "recorded"]
+        with Session(engine) as db:
+            stops = list(
+                db.scalars(
+                    select(TripStop).where(
+                        TripStop.trip_id == data["trip_id"],
+                        TripStop.arrival_at.is_not(None),
+                    )
+                ).all()
+            )
+            assert len(stops) == 1
+    finally:
+        engine.dispose()
 
 
 def test_finishing_the_trip_records_the_arrival(bus_trip):

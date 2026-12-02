@@ -61,12 +61,20 @@ export interface TripProblem {
   resolvedByName: string | null;
 }
 
+export interface TripStop {
+  stopOrder: number;
+  cityId: number;
+  cityName: string;
+  arrivalAt: string | null;
+  arrivedByName: string | null;
+  isNext: boolean;
+}
+
 export interface TripDetail extends TripSummary {
   boardingStartedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
-  stops: OnboardStop[];
-  currentStopIndex: number;
+  stops: TripStop[];
   passengers: TripPassenger[];
   problems: TripProblem[];
 }

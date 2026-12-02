@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BoardingAlert } from '../components/BoardingAlert';
 import { OnboardSalePanel } from '../components/OnboardSalePanel';
@@ -8,8 +15,8 @@ import {
   confirmCategory,
   finishTrip,
   getMyTrip,
-  moveToNextStop,
   rejectCategory,
+  registerNextStopArrival,
   startBoarding,
   startTrip,
   validateTicket,
@@ -54,8 +61,9 @@ export function PersonalBusTripPage() {
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [showProblemForm, setShowProblemForm] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [scannerActive, setScannerActive] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('journey');
+  const [stopError, setStopError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'scan' | 'stops'>('scan');
 
   useEffect(() => {
     let active = true;
@@ -141,25 +149,6 @@ export function PersonalBusTripPage() {
     void handleCode(code);
   };
 
-  const handleNextStop = async () => {
-    if (!beginBusy()) return;
-    setError(null);
-    setNotice(null);
-    try {
-      const updated = await moveToNextStop(tripId);
-      setTrip(updated);
-      setScannerActive(false);
-      setScanResult(null);
-      setNotice(
-        `Parada actualizada: ${updated.stops[updated.currentStopIndex]?.cityName ?? 'siguiente parada'}. Reactiva el escáner cuando estés listo para abordar.`,
-      );
-    } catch (actionError) {
-      setError(errorMessage(actionError, 'No fue posible actualizar la parada.'));
-    } finally {
-      endBusy();
-    }
-  };
-
   const handleCategory = async (passenger: TripPassenger, accepted: boolean) => {
     if (!beginBusy()) return;
     setError(null);
@@ -196,6 +185,40 @@ export function PersonalBusTripPage() {
     }
   };
 
+  const handleStopArrival = async (stopOrder: number) => {
+    if (!beginBusy()) return;
+    setStopError(null);
+    try {
+      setTrip(await registerNextStopArrival(tripId, stopOrder));
+    } catch (arrivalError) {
+      setStopError(
+        errorMessage(arrivalError, 'No fue posible registrar la llegada a la parada.'),
+      );
+    } finally {
+      endBusy();
+    }
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const tabs = ['scan', 'stops'] as const;
+    const index = tabs.indexOf(activeTab);
+    const nextIndex =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? (index + 1) % tabs.length
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? (index + tabs.length - 1) % tabs.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? tabs.length - 1
+              : -1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    setActiveTab(nextTab);
+    document.getElementById(`trip-tab-${nextTab}`)?.focus();
+  };
+
   const handleProblemReported = (problem: TripProblem) => {
     setShowProblemForm(false);
     setNotice('Problema enviado. La oficina recibió el aviso.');
@@ -218,6 +241,13 @@ export function PersonalBusTripPage() {
 
   const boarded = trip.passengers.filter((passenger) => passenger.status === 'used').length;
   const usesWorkspaceTabs = trip.status === 'in_progress';
+  const nextStopIndex = trip.stops.findIndex((stop) => stop.isNext);
+  const routeCurrentStopIndex =
+    nextStopIndex >= 0
+      ? Math.max(0, nextStopIndex)
+      : trip.stops.length > 0
+        ? trip.stops.length - 1
+        : 0;
 
   return (
     <section className="oficinista-operations personal-bus">
@@ -237,7 +267,13 @@ export function PersonalBusTripPage() {
       </header>
 
       {trip.status === 'in_progress' && trip.stops.length > 0 && (
-        <TripRouteProgress stops={trip.stops} currentStopIndex={trip.currentStopIndex} />
+        <TripRouteProgress
+          stops={trip.stops.map((stop) => ({
+            cityId: stop.cityId,
+            cityName: stop.cityName,
+          }))}
+          currentStopIndex={routeCurrentStopIndex}
+        />
       )}
 
       {usesWorkspaceTabs && (
@@ -278,76 +314,249 @@ export function PersonalBusTripPage() {
         </p>
       )}
 
-      {trip.status === 'scheduled' && (
-        <section className="oficinista-operations__card">
-          <h2>Abordaje</h2>
-          <p>
-            El abordaje se puede iniciar desde 30 minutos antes de la salida. Al iniciarlo se cierra
-            la venta en línea y en oficina.
-          </p>
-          <div className="oficinista-operations__actions">
-            <button
-              type="button"
-              className="oficinista-operations__button"
-              disabled={busy}
-              onClick={() => void runAction(() => startBoarding(trip.id))}
-            >
-              Iniciar abordaje
-            </button>
-          </div>
-        </section>
-      )}
+      <div className="personal-bus__tabs" role="tablist" aria-label="Operación del viaje">
+        <button
+          id="trip-tab-scan"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'scan'}
+          aria-controls="trip-panel-scan"
+          tabIndex={activeTab === 'scan' ? 0 : -1}
+          onClick={() => setActiveTab('scan')}
+          onKeyDown={handleTabKeyDown}
+        >
+          Escaneo de boletos
+        </button>
+        <button
+          id="trip-tab-stops"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'stops'}
+          aria-controls="trip-panel-stops"
+          tabIndex={activeTab === 'stops' ? 0 : -1}
+          onClick={() => setActiveTab('stops')}
+          onKeyDown={handleTabKeyDown}
+        >
+          Paradas del recorrido
+        </button>
+      </div>
 
-      {trip.status === 'boarding' && (
-        <section className="oficinista-operations__card">
-          <div className="oficinista-operations__card-heading">
-            <div>
-              <h2>Validar boletos</h2>
-              <p>
-                {boarded} de {trip.passengers.length} pasajeros abordaron
-              </p>
-            </div>
-          </div>
-
-          {scanResult && (
-            <ScanResultBox result={scanResult} busy={busy} onCategory={handleCategory} />
-          )}
-
-          <QrScanner onCode={handleCode} enabled={!busy && scanResult?.kind !== 'check'} />
-
-          <form className="personal-bus__manual" onSubmit={handleManualCode}>
-            <label htmlFor="manual-code">Código del boleto</label>
-            <div>
-              <input
-                id="manual-code"
-                value={manualCode}
-                onChange={(event) => setManualCode(event.target.value)}
-                placeholder="Escribe el código si la cámara no lo lee"
-                autoComplete="off"
-                disabled={busy || scanResult?.kind === 'check'}
-              />
+      <section
+        id="trip-panel-scan"
+        role="tabpanel"
+        aria-labelledby="trip-tab-scan"
+        tabIndex={0}
+        hidden={activeTab !== 'scan'}
+      >
+        {trip.status === 'scheduled' && (
+          <section className="oficinista-operations__card">
+            <h2>Abordaje</h2>
+            <p>
+              El abordaje se puede iniciar desde 30 minutos antes de la salida. Al iniciarlo se
+              cierra la venta en línea y en oficina.
+            </p>
+            <div className="oficinista-operations__actions">
               <button
-                type="submit"
+                type="button"
                 className="oficinista-operations__button"
-                disabled={busy || scanResult?.kind === 'check'}
+                disabled={busy}
+                onClick={() => void runAction(() => startBoarding(trip.id))}
               >
-                Validar
+                Iniciar abordaje
               </button>
             </div>
-          </form>
+          </section>
+        )}
 
-          <div className="oficinista-operations__actions">
-            <button
-              type="button"
-              className="oficinista-operations__button"
-              disabled={busy || scanResult?.kind === 'check'}
-              onClick={() => void runAction(() => startTrip(trip.id))}
-            >
-              Iniciar viaje
-            </button>
-          </div>
-        </section>
-      )}
+        {trip.status === 'boarding' && (
+          <section className="oficinista-operations__card">
+            <div className="oficinista-operations__card-heading">
+              <div>
+                <h2>Validar boletos</h2>
+                <p>
+                  {boarded} de {trip.passengers.length} pasajeros abordaron
+                </p>
+              </div>
+            </div>
+
+            {scanResult && (
+              <ScanResultBox result={scanResult} busy={busy} onCategory={handleCategory} />
+            )}
+
+            <QrScanner
+              onCode={handleCode}
+              active={activeTab === 'scan'}
+              enabled={!busy && scanResult?.kind !== 'check'}
+            />
+
+            <form className="personal-bus__manual" onSubmit={handleManualCode}>
+              <label htmlFor="manual-code">Código del boleto</label>
+              <div>
+                <input
+                  id="manual-code"
+                  value={manualCode}
+                  onChange={(event) => setManualCode(event.target.value)}
+                  placeholder="Escribe el código si la cámara no lo lee"
+                  autoComplete="off"
+                  disabled={busy || scanResult?.kind === 'check'}
+                />
+                <button
+                  type="submit"
+                  className="oficinista-operations__button"
+                  disabled={busy || scanResult?.kind === 'check'}
+                >
+                  Validar
+                </button>
+              </div>
+            </form>
+
+            <div className="oficinista-operations__actions">
+              <button
+                type="button"
+                className="oficinista-operations__button"
+                disabled={busy || scanResult?.kind === 'check'}
+                onClick={() => void runAction(() => startTrip(trip.id))}
+              >
+                Iniciar viaje
+              </button>
+            </div>
+          </section>
+        )}
+
+        {trip.status === 'in_progress' && (
+          <section className="oficinista-operations__card">
+            <h2>Viaje en curso</h2>
+            <p>Salida real: {formatDateTime(trip.startedAt)}</p>
+            <div className="oficinista-operations__actions">
+              {confirmingFinish ? (
+                <>
+                  <span>¿Ya llegaron al destino?</span>
+                  <button
+                    type="button"
+                    className="oficinista-operations__button"
+                    disabled={busy}
+                    onClick={() => void runAction(() => finishTrip(trip.id))}
+                  >
+                    Sí, finalizar
+                  </button>
+                  <button
+                    type="button"
+                    className="oficinista-operations__button--secondary"
+                    onClick={() => setConfirmingFinish(false)}
+                  >
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="oficinista-operations__button"
+                  onClick={() => setConfirmingFinish(true)}
+                >
+                  Finalizar viaje
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {trip.status === 'finished' && (
+          <section className="oficinista-operations__card">
+            <h2>Viaje finalizado</h2>
+            <p>Llegada: {formatDateTime(trip.finishedAt)}</p>
+          </section>
+        )}
+      </section>
+
+      <section
+        id="trip-panel-stops"
+        role="tabpanel"
+        aria-labelledby="trip-tab-stops"
+        tabIndex={0}
+        hidden={activeTab !== 'stops'}
+        className="oficinista-operations__card personal-bus__stops"
+      >
+        <h2>Paradas intermedias</h2>
+        <p>El recorrido y su orden los define la cooperativa. Solo puedes registrar la siguiente.</p>
+        {stopError && (
+          <p className="oficinista-operations__alert" role="alert">
+            {stopError}
+          </p>
+        )}
+        {trip.stops.length === 0 ? (
+          <p className="oficinista-operations__empty">
+            Este viaje no tiene paradas intermedias configuradas.
+          </p>
+        ) : (
+          <>
+            <ol className="personal-bus__stop-list">
+              {trip.stops.map((stop) => (
+                <li
+                  key={stop.stopOrder}
+                  className={
+                    stop.isNext
+                      ? 'personal-bus__stop personal-bus__stop--next'
+                      : 'personal-bus__stop'
+                  }
+                >
+                  <span className="personal-bus__stop-order">{stop.stopOrder}</span>
+                  <div>
+                    <strong>{stop.cityName}</strong>
+                    <p>
+                      {stop.arrivalAt
+                        ? `Llegada: ${formatDateTime(stop.arrivalAt)}`
+                        : stop.isNext
+                          ? 'Siguiente parada pendiente'
+                          : 'Pendiente'}
+                    </p>
+                    {stop.arrivedByName && <small>Registrada por {stop.arrivedByName}</small>}
+                  </div>
+                  <span
+                    className={`personal-bus__status ${stop.arrivalAt ? 'personal-bus__status--arrived' : 'personal-bus__status--pending'}`}
+                  >
+                    {stop.arrivalAt ? 'Llegada registrada' : stop.isNext ? 'Siguiente' : 'Pendiente'}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {trip.status === 'in_progress' && trip.stops.some((stop) => stop.isNext) && (
+              <div className="oficinista-operations__actions">
+                <button
+                  type="button"
+                  className="oficinista-operations__button"
+                  disabled={busy}
+                  onClick={() => {
+                    const nextStop = trip.stops.find((stop) => stop.isNext);
+                    if (nextStop) void handleStopArrival(nextStop.stopOrder);
+                  }}
+                >
+                  {busy ? 'Registrando llegada...' : 'Registrar llegada a siguiente parada'}
+                </button>
+              </div>
+            )}
+            {trip.status === 'in_progress' && !trip.stops.some((stop) => stop.isNext) && (
+              <p className="oficinista-operations__notice" role="status">
+                Todas las llegadas a las paradas intermedias ya están registradas.
+              </p>
+            )}
+            {(trip.status === 'scheduled' || trip.status === 'boarding') && (
+              <p className="oficinista-operations__empty">
+                El registro de llegadas se habilitará cuando el viaje esté en curso.
+              </p>
+            )}
+            {trip.status === 'finished' && (
+              <p className="oficinista-operations__empty">
+                El viaje ya finalizó; las llegadas pendientes no pueden registrarse.
+              </p>
+            )}
+            {trip.status === 'cancelled' && (
+              <p className="oficinista-operations__empty">
+                No se pueden registrar llegadas en un viaje cancelado.
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       {trip.status === 'boarding' && trip.boardingStartedAt && (
         <BoardingAlert
@@ -367,145 +576,11 @@ export function PersonalBusTripPage() {
         />
       )}
 
-      {trip.status === 'in_progress' && workspaceTab === 'journey' && (
-        <section
-          className="oficinista-operations__card"
-          id="trip-panel-journey"
-          role="tabpanel"
-          aria-labelledby="trip-tab-journey"
-        >
-          <h2>Viaje en curso</h2>
-          <p>Salida real: {formatDateTime(trip.startedAt)}</p>
-          <p className="personal-bus__current-stop">
-            Parada actual:{' '}
-            <strong>{trip.stops[trip.currentStopIndex]?.cityName ?? trip.originCityName}</strong>
-          </p>
-          <div className="oficinista-operations__actions">
-            {trip.currentStopIndex < trip.stops.length - 1 && (
-              <button
-                type="button"
-                className="oficinista-operations__button--secondary"
-                disabled={busy}
-                onClick={() => void handleNextStop()}
-              >
-                Llegamos a la siguiente parada
-              </button>
-            )}
-            {confirmingFinish ? (
-              <>
-                <span>¿Ya llegaron al destino?</span>
-                <button
-                  type="button"
-                  className="oficinista-operations__button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => finishTrip(trip.id))}
-                >
-                  Sí, finalizar
-                </button>
-                <button
-                  type="button"
-                  className="oficinista-operations__button--secondary"
-                  onClick={() => setConfirmingFinish(false)}
-                >
-                  Cancelar
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="oficinista-operations__button"
-                onClick={() => setConfirmingFinish(true)}
-              >
-                Finalizar viaje
-              </button>
-            )}
-          </div>
-        </section>
-      )}
-
-      {trip.status === 'in_progress' && workspaceTab === 'journey' && (
-        <section className="oficinista-operations__card personal-bus__scan-card">
-          <div className="oficinista-operations__card-heading">
-            <div>
-              <h2>Abordaje en parada</h2>
-              <p>Valida los boletos que salen desde la parada actual.</p>
-            </div>
-            {scannerActive ? (
-              <button
-                type="button"
-                className="oficinista-operations__button--secondary"
-                disabled={busy}
-                onClick={() => {
-                  setScannerActive(false);
-                  setScanResult(null);
-                }}
-              >
-                Desactivar escáner
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="oficinista-operations__button"
-                disabled={busy}
-                onClick={() => {
-                  setScanResult(null);
-                  setScannerActive(true);
-                }}
-              >
-                Reactivar escáner
-              </button>
-            )}
-          </div>
-
-          {scanResult && (
-            <ScanResultBox result={scanResult} busy={busy} onCategory={handleCategory} />
-          )}
-
-          {scannerActive && (
-            <>
-              <QrScanner onCode={handleCode} enabled={!busy && scanResult?.kind !== 'check'} />
-              <form className="personal-bus__manual" onSubmit={handleManualCode}>
-                <label htmlFor="manual-code-active">Código del boleto</label>
-                <div>
-                  <input
-                    id="manual-code-active"
-                    value={manualCode}
-                    onChange={(event) => setManualCode(event.target.value)}
-                    placeholder="Escribe el código si la cámara no lo lee"
-                    autoComplete="off"
-                    disabled={busy || scanResult?.kind === 'check'}
-                  />
-                  <button
-                    type="submit"
-                    className="oficinista-operations__button"
-                    disabled={busy || scanResult?.kind === 'check'}
-                  >
-                    Validar
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
-        </section>
-      )}
-
-      {trip.status === 'in_progress' && workspaceTab === 'sales' && (
-        <section
-          className="oficinista-operations__card"
-          id="trip-panel-sales"
-          role="tabpanel"
-          aria-labelledby="trip-tab-sales"
-        >
+      {trip.status === 'in_progress' && (
+        <section className="oficinista-operations__card">
           <h2>Venta a bordo</h2>
           <p>Solo en efectivo, en los asientos libres del tramo.</p>
           <OnboardSalePanel tripId={trip.id} />
-        </section>
-      )}
-
-      {trip.status === 'finished' && (
-        <section className="oficinista-operations__card">
-          <h2>Viaje finalizado</h2>
-          <p>Llegada: {formatDateTime(trip.finishedAt)}</p>
         </section>
       )}
 

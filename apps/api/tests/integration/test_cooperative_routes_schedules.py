@@ -13,7 +13,7 @@ from app.modules.roles_permissions.seed import COOPERATIVE_ADMIN_ROLE, ensure_de
 from app.modules.reservations.models import Reservation, ReservationStatus
 from app.modules.routes.geographic_service import ensure_geographic_catalog
 from app.modules.routes.models import City, Fare
-from app.modules.trips.models import Trip
+from app.modules.trips.models import Trip, TripStop
 
 
 PASSWORD = "ClaveCooperativa123!"
@@ -342,8 +342,14 @@ def test_bus_staff_sees_trips_from_published_route_sheet_for_assigned_bus(test_e
     group_id, bus_ids = create_group_and_buses(engine, cooperative.id)
     quito_id = create_city(client, "Quito", "Pichincha")
     ambato_id = create_city(client, "Ambato", "Tungurahua")
+    latacunga_id = create_city(client, "Latacunga", "Cotopaxi")
     quito_ambato = create_route(
-        client, quito_id, ambato_id, group_id=group_id, duration=180
+        client,
+        quito_id,
+        ambato_id,
+        group_id=group_id,
+        duration=180,
+        stops=[{"cityId": latacunga_id, "minutesFromOrigin": 65}],
     )
     ambato_quito = create_route(
         client, ambato_id, quito_id, group_id=group_id, duration=180
@@ -380,7 +386,20 @@ def test_bus_staff_sees_trips_from_published_route_sheet_for_assigned_bus(test_e
             select(Trip).where(Trip.route_sheet_id == saved.json()["id"])
         ).all()
         trip_by_bus = {trip.bus_id: trip.id for trip in published_trips}
+        trip_stops = {
+            trip.id: list(
+                db.scalars(
+                    select(TripStop)
+                    .where(TripStop.trip_id == trip.id)
+                    .order_by(TripStop.stop_order)
+                ).all()
+            )
+            for trip in published_trips
+        }
     assert set(trip_by_bus) == set(bus_ids)
+    assert [
+        stop.city_id for stop in trip_stops[trip_by_bus[bus_ids[0]]]
+    ] == [latacunga_id]
 
     staff_password = "ClaveSegura123!"
     created_staff = client.post(
@@ -418,6 +437,7 @@ def test_bus_staff_sees_trips_from_published_route_sheet_for_assigned_bus(test_e
     detail = client.get(f"/api/v1/bus-staff/trips/{trip_by_bus[bus_ids[0]]}")
     assert detail.status_code == 200, detail.text
     assert detail.json()["busNumber"] == "01"
+    assert [stop["cityName"] for stop in detail.json()["stops"]] == ["Latacunga"]
 
 
 def test_route_frequencies_must_share_one_bus_group(test_environment):

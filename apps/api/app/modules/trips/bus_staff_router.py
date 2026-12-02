@@ -16,6 +16,7 @@ from app.modules.trips.bus_staff_schemas import (
     TicketValidationResult,
     TripProblemCreate,
     TripProblemRead,
+    TripStopArrivalRequest,
 )
 
 
@@ -155,16 +156,22 @@ def start_trip(
     return service.build_trip_detail(db, trip)
 
 
-@router.post("/{trip_id}/next-stop", response_model=BusStaffTripDetail)
-def move_to_next_stop(
+@router.post("/{trip_id}/stops/arrival", response_model=BusStaffTripDetail)
+def register_next_stop_arrival(
     trip_id: int,
+    payload: TripStopArrivalRequest,
     db: Annotated[Session, Depends(get_db)],
     staff: Annotated[Staff, Depends(require_bus_staff)],
     _: Annotated[None, Depends(validate_request_origin)],
 ):
-    """Registra el avance a la siguiente parada configurada de la ruta."""
+    """Registra, en orden, la llegada a la siguiente parada intermedia del viaje."""
     try:
-        trip = service.move_to_next_stop(db, staff, trip_id)
+        trip = service.register_next_stop_arrival(
+            db,
+            staff,
+            trip_id,
+            payload.expectedNextStopOrder,
+        )
     except service.BusStaffTripError as exc:
         raise_trip_error(exc)
     return service.build_trip_detail(db, trip)

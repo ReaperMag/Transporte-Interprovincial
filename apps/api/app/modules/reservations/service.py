@@ -321,6 +321,9 @@ def release_expired_reservations(db: Session) -> int:
             expired += 1
 
     expired += cancel_expired_reviews(db, current_time)
+    # La sesión no hace autoflush: sin esto, la consulta siguiente devolvería las
+    # reservas recién canceladas (aún como «en revisión» en la base) con la fecha ya vacía.
+    db.flush()
     alerted = alert_clerks_about_due_reviews(db, current_time)
 
     if expired or alerted:
