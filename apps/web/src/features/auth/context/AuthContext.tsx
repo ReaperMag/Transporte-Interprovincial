@@ -45,8 +45,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     void initializeSession();
 
+    const refreshOnVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshSession();
+      }
+    };
+    const refreshOnFocus = () => {
+      void refreshSession();
+    };
+
+    document.addEventListener('visibilitychange', refreshOnVisibility);
+    window.addEventListener('focus', refreshOnFocus);
+
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', refreshOnVisibility);
+      window.removeEventListener('focus', refreshOnFocus);
     };
   }, []);
 
