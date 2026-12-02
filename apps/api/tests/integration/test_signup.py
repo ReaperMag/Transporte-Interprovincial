@@ -146,6 +146,17 @@ def test_password_mismatch(test_environment, signup_data):
     assert response.status_code == 422
 
 
+def test_weak_password(test_environment, signup_data):
+    client, _ = test_environment
+
+    weak_data = {**signup_data, "password": "clave1234", "confirmPassword": "clave1234"}
+
+    response = client.post("/api/v1/auth/signup", json=weak_data)
+
+    assert response.status_code == 422
+    assert "mayúscula" in response.text
+
+
 def test_invalid_email(test_environment, signup_data):
     client, _ = test_environment
 
