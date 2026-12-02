@@ -197,7 +197,12 @@ export function PassengerReservationsPage() {
           {loading ? 'Actualizando...' : 'Actualizar reservas'}
         </button>
 
-        <Link to="/pasajero">Buscar otro viaje</Link>
+        <Link
+          className="passenger-trip-search__button passenger-trip-search__button--secondary"
+          to="/pasajero"
+        >
+          Buscar otro viaje
+        </Link>
       </div>
 
       {/* Mensajes de operaciones */}
@@ -234,7 +239,12 @@ export function PassengerReservationsPage() {
             apartados.
           </p>
 
-          <Link to="/pasajero">Buscar viajes disponibles</Link>
+          <Link
+            className="passenger-trip-search__button passenger-trip-search__button--secondary"
+            to="/pasajero"
+          >
+            Buscar viajes disponibles
+          </Link>
         </div>
       )}
 
@@ -248,196 +258,176 @@ export function PassengerReservationsPage() {
             {reservations.length === 1 ? 'reserva registrada' : 'reservas registradas'}.
           </p>
 
-          <div
-            style={{
-              display: 'grid',
-              gap: '1.25rem',
-              marginTop: '1.5rem',
-            }}
-          >
+          <div className="passenger-stub-list">
             {reservations.map((reservation) => {
               // Las reservas vendidas en oficina las gestiona la cooperativa:
               // el pasajero puede verlas, pero no pagarlas ni cancelarlas aquí.
               const isOfficeSale = reservation.channel === 'office';
               const canCancel = !isOfficeSale && canCancelReservation(reservation.status);
-
               const isCancelling = cancellingId === reservation.id;
+              const isClosed =
+                reservation.status === 'cancelled' || reservation.status === 'expired';
 
               return (
-                <article key={reservation.id} className="passenger-trip-search__card">
-                  <h3>Reserva #{reservation.id}</h3>
-
-                  {isOfficeSale && (
-                    <p className="passenger-history__channel">Comprado en oficina</p>
-                  )}
-
-                  <p>
-                    <strong>Estado:</strong> {getStatusLabel(reservation.status)}
-                  </p>
-
-                  <p>
-                    <strong>Viaje:</strong> #{reservation.tripId}
-                  </p>
-
-                  <p>
-                    <strong>Fecha de salida:</strong> {formatDate(reservation.departureAt)}
-                  </p>
-
-                  <p>
-                    <strong>Origen:</strong> {reservation.originCityName}
-                  </p>
-
-                  <p>
-                    <strong>Destino:</strong> {reservation.destinationCityName}
-                  </p>
-
-                  {reservation.expiresAt && (
-                    <p>
-                      <strong>Vencimiento de la reserva:</strong>{' '}
-                      {formatDate(reservation.expiresAt)}
-                    </p>
-                  )}
-
-                  <h4>Pasajeros y asientos</h4>
-
-                  {reservation.seats.length > 0 ? (
-                    <ReservationPriceBreakdown
-                      seats={reservation.seats}
-                      total={reservation.total}
-                    />
-                  ) : (
-                    <>
-                      <p>No hay asientos registrados en esta reserva.</p>
-                      <p style={{ marginTop: '1rem' }}>
-                        <strong>Total: {formatMoney(reservation.total)}</strong>
-                      </p>
-                    </>
-                  )}
-
-                  {reservation.status === 'confirmed' && (
-                    <p style={{ marginTop: '1rem' }}>
-                      <Link to={`/pasajero/boletos?reserva=${reservation.id}`}>
-                        Ver boletos de esta reserva
-                      </Link>
-                    </p>
-                  )}
-
-                  {isOfficeSale && reservation.status !== 'confirmed' && (
-                    <p style={{ marginTop: '1rem' }}>
-                      Esta compra la gestiona la oficina de la cooperativa. Para pagarla o
-                      cambiarla, acércate a una oficina.
-                    </p>
-                  )}
-
-                  {!isOfficeSale && reservation.status === 'pending_payment' && (
-                    <section
-                      aria-label={`Datos de pago de la reserva ${reservation.id}`}
-                      style={{
-                        marginTop: '1.25rem',
-                        padding: '1rem',
-                        border: '1px solid #d5e5e8',
-                        borderRadius: '12px',
-                        background: '#f5fafb',
-                      }}
-                    >
-                      <h4>Completa el pago para confirmar tu boleto</h4>
-                      {paymentInfoError && (
-                        <p role="alert" className="passenger-trip-search__error">
-                          {paymentInfoError}
-                        </p>
+                <article
+                  key={reservation.id}
+                  className={`passenger-stub${isClosed ? ' passenger-stub--inactive' : ''}`}
+                >
+                  <div className="passenger-stub__body">
+                    <div className="passenger-stub__top">
+                      <span className="passenger-stub__kicker">Reserva #{reservation.id}</span>
+                      {isOfficeSale && (
+                        <span className="passenger-history__channel">Comprado en oficina</span>
                       )}
-                      {paymentInfo && (
-                        <>
-                          {paymentInfo.isDemo && (
-                            <p role="note">
-                              <strong>Datos de ejemplo:</strong> no realices pagos reales a esta
-                              cuenta.
-                            </p>
-                          )}
-                          <p>
-                            <strong>Banco:</strong> {paymentInfo.bankName} ·{' '}
-                            {paymentInfo.accountType}
-                          </p>
-                          <p>
-                            <strong>Cuenta:</strong> {paymentInfo.accountNumber}
-                          </p>
-                          <p>
-                            <strong>Titular:</strong> {paymentInfo.accountHolder}
-                          </p>
-                          <p>
-                            <strong>Cédula/RUC:</strong> {paymentInfo.accountIdNumber}
-                          </p>
-                          <p>
-                            <strong>Correo:</strong> {paymentInfo.accountEmail}
-                          </p>
-                        </>
-                      )}
-                      <Link
-                        to={`/pasajero/reservas/${reservation.id}/pago`}
-                        className="passenger-trip-search__button"
-                        style={{ display: 'inline-block', textDecoration: 'none' }}
-                      >
-                        Seleccionar método y subir evidencia (imagen)
-                      </Link>
-                    </section>
-                  )}
+                    </div>
 
-                  {!isOfficeSale &&
-                    (reservation.status === 'payment_review' ||
-                      reservation.status === 'confirmed') && (
-                      <p style={{ marginTop: '1rem' }}>
-                        <Link to={`/pasajero/reservas/${reservation.id}/pago`}>
-                          Consultar estado del pago
-                        </Link>
+                    <h3 className="passenger-stub__route">
+                      {reservation.originCityName}
+                      <span aria-hidden="true">→</span>
+                      {reservation.destinationCityName}
+                    </h3>
+
+                    <p className="passenger-stub__date">
+                      Salida: {formatDate(reservation.departureAt)}
+                    </p>
+
+                    {reservation.expiresAt && reservation.status === 'pending_payment' && (
+                      <p className="passenger-stub__note">
+                        Paga antes de: {formatDate(reservation.expiresAt)}
                       </p>
                     )}
 
-                  {/* Cancelar solo en estados permitidos */}
-                  {canCancel && (
-                    <div style={{ marginTop: '1.5rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void handleCancelReservation(reservation.id);
-                        }}
-                        disabled={cancellingId !== null || loading}
-                        style={{
-                          padding: '0.7rem 1rem',
-                          border: '1px solid #dc2626',
-                          borderRadius: '8px',
-                          backgroundColor: 'transparent',
-                          color: '#dc2626',
-                          fontWeight: 600,
-                          cursor: cancellingId !== null ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        {isCancelling ? 'Cancelando reserva...' : 'Cancelar reserva'}
-                      </button>
+                    {reservation.seats.length > 0 ? (
+                      <ReservationPriceBreakdown
+                        seats={reservation.seats}
+                        total={reservation.total}
+                      />
+                    ) : (
+                      <p className="passenger-stub__note">
+                        No hay asientos registrados en esta reserva. Total:{' '}
+                        {formatMoney(reservation.total)}
+                      </p>
+                    )}
 
-                      <p
-                        style={{
-                          marginTop: '0.5rem',
-                          fontSize: '0.9rem',
-                        }}
+                    {isOfficeSale && reservation.status !== 'confirmed' && (
+                      <p className="passenger-stub__note">
+                        Esta compra la gestiona la oficina de la cooperativa. Para pagarla o
+                        cambiarla, acércate a una oficina.
+                      </p>
+                    )}
+
+                    {!isOfficeSale && reservation.status === 'pending_payment' && (
+                      <section
+                        className="passenger-stub__payment"
+                        aria-label={`Datos de pago de la reserva ${reservation.id}`}
                       >
+                        <h4>Completa el pago para confirmar tu boleto</h4>
+                        {paymentInfoError && (
+                          <p role="alert" className="passenger-trip-search__error">
+                            {paymentInfoError}
+                          </p>
+                        )}
+                        {paymentInfo && (
+                          <>
+                            {paymentInfo.isDemo && (
+                              <p role="note">
+                                <strong>Datos de ejemplo:</strong> no realices pagos reales a esta
+                                cuenta.
+                              </p>
+                            )}
+                            <dl className="passenger-stub__facts">
+                              <div>
+                                <dt>Banco</dt>
+                                <dd>
+                                  {paymentInfo.bankName} · {paymentInfo.accountType}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Cuenta</dt>
+                                <dd>{paymentInfo.accountNumber}</dd>
+                              </div>
+                              <div>
+                                <dt>Titular</dt>
+                                <dd>{paymentInfo.accountHolder}</dd>
+                              </div>
+                              <div>
+                                <dt>Cédula/RUC</dt>
+                                <dd>{paymentInfo.accountIdNumber}</dd>
+                              </div>
+                              <div>
+                                <dt>Correo</dt>
+                                <dd>{paymentInfo.accountEmail}</dd>
+                              </div>
+                            </dl>
+                          </>
+                        )}
+                      </section>
+                    )}
+
+                    {canCancel && (
+                      <p className="passenger-stub__note">
                         Puedes cancelar mientras la reserva esté pendiente y no hayas enviado la
                         evidencia de pago.
                       </p>
+                    )}
+                  </div>
+
+                  <div className="passenger-stub__stub">
+                    <span
+                      className={`passenger-stub__status passenger-stub__status--${reservation.status}`}
+                    >
+                      {getStatusLabel(reservation.status)}
+                    </span>
+
+                    <div className="passenger-stub__amount">
+                      <small>Total</small>
+                      <strong>{formatMoney(reservation.total)}</strong>
                     </div>
-                  )}
 
-                  {/* Información de estados finales */}
-                  {reservation.status === 'cancelled' && <p>Esta reserva fue cancelada.</p>}
+                    <div className="passenger-stub__actions">
+                      {reservation.status === 'confirmed' && (
+                        <Link
+                          to={`/pasajero/boletos?reserva=${reservation.id}`}
+                          className="passenger-trip-search__button"
+                        >
+                          Ver boletos
+                        </Link>
+                      )}
 
-                  {reservation.status === 'expired' && (
-                    <p>Esta reserva venció y ya no puede cancelarse.</p>
-                  )}
+                      {!isOfficeSale && reservation.status === 'pending_payment' && (
+                        <Link
+                          to={`/pasajero/reservas/${reservation.id}/pago`}
+                          className="passenger-trip-search__button"
+                        >
+                          Subir comprobante
+                        </Link>
+                      )}
 
-                  {reservation.status === 'confirmed' && (
-                    <p>
-                      Esta reserva está confirmada y no permite cancelación desde esta pantalla.
-                    </p>
-                  )}
+                      {!isOfficeSale &&
+                        (reservation.status === 'payment_review' ||
+                          reservation.status === 'confirmed') && (
+                          <Link
+                            to={`/pasajero/reservas/${reservation.id}/pago`}
+                            className="passenger-trip-search__button passenger-trip-search__button--secondary"
+                          >
+                            Estado del pago
+                          </Link>
+                        )}
+
+                      {canCancel && (
+                        <button
+                          type="button"
+                          className="passenger-stub__cancel"
+                          onClick={() => {
+                            void handleCancelReservation(reservation.id);
+                          }}
+                          disabled={cancellingId !== null || loading}
+                        >
+                          {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </article>
               );
             })}

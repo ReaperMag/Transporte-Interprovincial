@@ -12,7 +12,9 @@
 .passenger-profile__field input:focus, .passenger-profile__field select:focus { outline: 2px solid #d99a1e; outline-offset: 1px; border-color: #0e5a6b; }
 .passenger-profile__field input[readonly] { background: #f5f4f0; color: #5b6670; }
 .passenger-profile__field small { color: #5b6670; font-size: .68rem; }
-.passenger-profile__save { margin-top: 20px; padding: 11px 16px; border: 0; border-radius: 8px; background: #0e5a6b; color: #fff; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
+.passenger-profile__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 16px; }
+.passenger-profile__actions p { margin: 0; }
+.passenger-profile__save { margin-top: 0; padding: 11px 16px; border: 0; border-radius: 8px; background: #0e5a6b; color: #fff; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
 .passenger-profile__save:hover:not(:disabled) { background: #0a4250; }
 .passenger-profile__success { color: #2f7a4d; font-size: .78rem; }
 .passenger-profile__error { color: #b3362b; font-size: .78rem; }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { getPassengerProfile, type PassengerProfile } from '../services/passenger.service';
 import { TripSearchPanel } from '../components/TripSearchPanel';
 import './PassengerDashboardPage.css';
@@ -62,33 +61,6 @@ export function PassengerDashboardPage({ isPublic = false }: { isPublic?: boolea
             : 'Adquiere tus boletos con selección de asiento en tiempo real.'}
         </p>
       </header>
-
-      {/* Barra de accesos directos rápidos */}
-      {!isPublic && (
-        <div className="passenger-dashboard__quick-links">
-          <Link to="/pasajero/reservas" className="passenger-dashboard__quick-link">
-            <span>📋</span>
-            <div>
-              <strong>Mis Reservas</strong>
-              <small>Revisar reservas y pagos pendientes</small>
-            </div>
-          </Link>
-          <Link to="/pasajero/boletos" className="passenger-dashboard__quick-link">
-            <span>🎟️</span>
-            <div>
-              <strong>Mis Boletos</strong>
-              <small>Ver boletos emitidos y códigos QR</small>
-            </div>
-          </Link>
-          <Link to="/pasajero/perfil" className="passenger-dashboard__quick-link">
-            <span>👤</span>
-            <div>
-              <strong>Mi Perfil</strong>
-              <small>Cédula, correo y categoría</small>
-            </div>
-          </Link>
-        </div>
-      )}
 
       {/* Sección principal de Rutas y Salidas */}
       <TripSearchPanel isPublic={isPublic} />
