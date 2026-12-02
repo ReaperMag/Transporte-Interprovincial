@@ -253,63 +253,116 @@
   margin: 0;
 }
 
-/* Lista de viajes */
-.passenger-dashboard__trip-list {
+/* Resultados: hoy solo la lista; luego se sumará a la derecha el bloque del
+   viaje seleccionado con una columna más en esta cuadrícula. */
+.passenger-trip-results {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  align-items: start;
 }
 
-.passenger-trip-card {
+/* Lista de viajes: una fila de ancho completo por viaje */
+.passenger-dashboard__trip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Fila de viaje. El área «main» lleva las columnas; debajo se podrá agregar
+   el área «details» para el «ver más» con los datos del bus. */
+.passenger-trip-row {
+  display: grid;
+  grid-template-areas: 'main';
   background: #ffffff;
   border: 1px solid #e0ddd7;
   border-radius: 14px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  transition: all 0.2s ease;
   box-shadow: 0 4px 14px rgba(20, 33, 43, 0.03);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.passenger-trip-card:not(.passenger-trip-card--past):hover {
+.passenger-trip-row:not(.passenger-trip-row--past):hover {
   border-color: #0e5a6b;
   box-shadow: 0 8px 24px rgba(14, 90, 107, 0.1);
-  transform: translateY(-2px);
 }
 
-/* Tarjeta pasada / bloqueada */
-.passenger-trip-card--past {
+/* Fila pasada / bloqueada */
+.passenger-trip-row--past {
   background: #faf9f6;
   border-color: #e5e3de;
   opacity: 0.72;
 }
 
-.passenger-trip-card__header {
+.passenger-trip-row__main {
+  grid-area: main;
+  display: grid;
+  grid-template-columns:
+    minmax(96px, 0.8fr) minmax(170px, 1.4fr) minmax(140px, 1.1fr) minmax(110px, 0.8fr)
+    minmax(150px, 1.1fr) minmax(170px, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.passenger-trip-row__cell {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 12px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.passenger-trip-card__company h3 {
-  margin: 2px 0 0;
-  font-size: 1.05rem;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+.passenger-trip-row__cell strong {
   color: #14212b;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
 }
 
-.passenger-trip-card__caption {
+.passenger-trip-row__label {
+  color: #6a747d;
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #6a747d;
+  text-transform: uppercase;
 }
 
-.passenger-trip-card__status-wrap {
+.passenger-trip-row__muted {
+  color: #6a747d;
+  font-size: 0.74rem;
+}
+
+.passenger-trip-row__cell .passenger-trip-row__time {
+  color: #0e5a6b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.passenger-trip-row__cell .passenger-trip-row__route-line {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #0e5a6b;
+  font-size: 1.05rem;
+}
+
+.passenger-trip-row--past .passenger-trip-row__time,
+.passenger-trip-row--past .passenger-trip-row__route-line {
+  color: #55626d;
+}
+
+.passenger-trip-row__arrow {
+  color: #9aa5b1;
+  font-size: 0.9rem;
+}
+
+.passenger-trip-row__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .passenger-trip-badge {
@@ -332,86 +385,43 @@
   border: 1px solid #fad2cf;
 }
 
-.passenger-trip-card__id {
-  font-size: 0.7rem;
-  color: #8c959d;
+.passenger-trip-row__cell .passenger-trip-row__seat-count--low {
+  color: #b91c1c;
 }
 
-.passenger-trip-card__route-line {
+.passenger-trip-row__cell .passenger-trip-row__seat-count--medium {
+  color: #d97706;
+}
+
+.passenger-trip-row__cell .passenger-trip-row__seat-count--high {
+  color: #15803d;
+}
+
+.passenger-trip-row__fare-tags {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 14px;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #0e5a6b;
-}
-
-.passenger-trip-card--past .passenger-trip-card__route-line {
-  color: #55626d;
-}
-
-.passenger-trip-card__arrow {
-  color: #9aa5b1;
-  font-size: 1rem;
-}
-
-.passenger-trip-card__meta {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px dashed #e6e3dd;
-  border-bottom: 1px dashed #e6e3dd;
-  margin-bottom: 12px;
-}
-
-.passenger-trip-card__meta-item span {
-  display: block;
-  font-size: 0.68rem;
-  color: #6a747d;
-}
-
-.passenger-trip-card__meta-item strong {
-  display: block;
-  font-size: 0.8rem;
-  color: #14212b;
-  margin-top: 2px;
-}
-
-.passenger-trip-card__fares {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  font-size: 0.74rem;
-  color: #55626d;
   flex-wrap: wrap;
-}
-
-.passenger-trip-card__fare-tags {
-  display: flex;
   gap: 6px;
-  flex-wrap: wrap;
 }
 
-.passenger-trip-card__fare-tag {
+.passenger-trip-row__fare-tag {
   background: #f1f0eb;
   padding: 2px 7px;
   border-radius: 6px;
+  color: #55626d;
   font-size: 0.72rem;
 }
 
-.passenger-trip-card__fare-tag strong {
+.passenger-trip-row__fare-tag strong {
   color: #0e5a6b;
+  font-size: inherit;
 }
 
-/* Botón de acción */
-.passenger-trip-card__action-box {
-  margin-top: auto;
+/* Acciones */
+.passenger-trip-row__actions {
+  gap: 8px;
 }
 
-.passenger-trip-card__button {
+.passenger-trip-row__button {
   display: block;
   width: 100%;
   padding: 10px 14px;
@@ -422,38 +432,37 @@
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease;
   box-sizing: border-box;
 }
 
-.passenger-trip-card__button--primary {
+.passenger-trip-row__button--primary {
   background: #0e5a6b;
   color: #ffffff;
 }
 
-.passenger-trip-card__button--primary:hover {
+.passenger-trip-row__button--primary:hover {
   background: #093c47;
 }
 
 /* «Reservar» del buscador público: lleva a iniciar sesión si no hay cuenta */
-.passenger-trip-card__button--reserve {
-  margin-top: 8px;
+.passenger-trip-row__button--reserve {
   background: #f0c27d;
   color: #173a42;
 }
 
-.passenger-trip-card__button--reserve:hover {
+.passenger-trip-row__button--reserve:hover {
   background: #f7d6a4;
 }
 
-.passenger-trip-card__button--disabled {
+.passenger-trip-row__button--disabled {
   background: #e2ded7;
   color: #7d8790;
   cursor: not-allowed;
 }
 
-.passenger-trip-card__past-hint {
-  margin: 6px 0 0;
+.passenger-trip-row__past-hint {
+  margin: 0;
   font-size: 0.7rem;
   color: #c5221f;
   text-align: center;
@@ -461,7 +470,6 @@
 }
 
 .passenger-dashboard__empty {
-  grid-column: 1 / -1;
   padding: 40px 20px;
   text-align: center;
   background: #f9f8f5;
@@ -511,9 +519,6 @@
   }
   .passenger-dashboard__filter-field {
     flex: 1;
-  }
-  .passenger-dashboard__trip-list {
-    grid-template-columns: 1fr;
   }
   /* El calendario ocupa todo el ancho y deja botones cómodos para el dedo */
   .passenger-dashboard__date-picker {

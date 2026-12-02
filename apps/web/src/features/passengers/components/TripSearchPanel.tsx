@@ -317,21 +317,24 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
         </p>
       )}
 
-      {/* Listado de rutas del día */}
+      {/* Contenedor de resultados: queda listo para sumar a la derecha el bloque con el
+          precio, los detalles y el total del viaje seleccionado. */}
       {isDateInRange && !isLoadingTrips && !tripsError && (
-        <div className="passenger-dashboard__trip-list">
-          {trips.length === 0 ? (
-            <div className="passenger-dashboard__empty" role="status">
-              <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
-              <p>
-                {originCityId || destinationCityId
-                  ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
-                  : 'Las cooperativas publican sus salidas con anticipación. Prueba con otra fecha.'}
-              </p>
-            </div>
-          ) : (
-            trips.map((trip) => <TripRow key={trip.tripId} trip={trip} isPublic={isPublic} />)
-          )}
+        <div className="passenger-trip-results">
+          <div className="passenger-dashboard__trip-list passenger-trip-results__list">
+            {trips.length === 0 ? (
+              <div className="passenger-dashboard__empty" role="status">
+                <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
+                <p>
+                  {originCityId || destinationCityId
+                    ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
+                    : 'Las cooperativas publican sus salidas con anticipación. Prueba con otra fecha.'}
+                </p>
+              </div>
+            ) : (
+              trips.map((trip) => <TripRow key={trip.tripId} trip={trip} isPublic={isPublic} />)
+            )}
+          </div>
         </div>
       )}
     </section>
