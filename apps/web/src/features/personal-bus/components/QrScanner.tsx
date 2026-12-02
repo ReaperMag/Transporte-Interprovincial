@@ -4,7 +4,9 @@ import jsQR from 'jsqr';
 interface QrScannerProps {
   /** Se llama con el texto del QR leído. */
   onCode: (code: string) => Promise<void>;
-  /** Mientras es falso, la cámara sigue encendida pero no lee códigos. */
+  /** Controla si el lector adquiere y mantiene activa la cámara. */
+  active: boolean;
+  /** Mientras es falso, la cámara sigue activa pero no lee códigos. */
   enabled: boolean;
 }
 
@@ -12,7 +14,7 @@ interface QrScannerProps {
 const SAME_CODE_PAUSE_MS = 4000;
 const SCAN_INTERVAL_MS = 250;
 
-export function QrScanner({ onCode, enabled }: QrScannerProps) {
+export function QrScanner({ onCode, active, enabled }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onCodeRef = useRef(onCode);
@@ -27,6 +29,8 @@ export function QrScanner({ onCode, enabled }: QrScannerProps) {
   }, [onCode, enabled]);
 
   useEffect(() => {
+    if (!active) return undefined;
+
     const videoElement = videoRef.current;
     let stream: MediaStream | null = null;
     let timer: number | undefined;
@@ -77,6 +81,7 @@ export function QrScanner({ onCode, enabled }: QrScannerProps) {
     };
 
     const startCamera = async () => {
+      setCameraError(null);
       try {
         const mediaStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
@@ -120,7 +125,7 @@ export function QrScanner({ onCode, enabled }: QrScannerProps) {
       stream?.getTracks().forEach((track) => track.stop());
       if (videoElement) videoElement.srcObject = null;
     };
-  }, []);
+  }, [active]);
 
   const unsupportedCameraMessage = !navigator.mediaDevices?.getUserMedia
     ? window.isSecureContext

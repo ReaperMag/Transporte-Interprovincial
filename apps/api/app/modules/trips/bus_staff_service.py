@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.modules.buses.models import Bus, TemplateSeat
@@ -28,12 +29,14 @@ from app.modules.trips.bus_staff_schemas import (
     BusStaffPassenger,
     BusStaffTripDetail,
     BusStaffTripSummary,
+    BusStaffTripStop,
     TicketValidationResult,
     TripStopRead,
     TripProblemCreate,
     TripProblemRead,
 )
-from app.modules.trips.models import Trip, TripProblem, TripProblemType, TripStatus
+from app.modules.trips.itinerary import snapshot_trip_stops
+from app.modules.trips.models import Trip, TripProblem, TripProblemType, TripStatus, TripStop
 from app.modules.trips.service import ECUADOR_TIMEZONE
 
 
@@ -171,8 +174,6 @@ def build_passenger(db: Session, ticket: Ticket) -> BusStaffPassenger:
 def build_trip_detail(db: Session, trip: Trip) -> BusStaffTripDetail:
     summary = build_trip_summary(db, trip)
     route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
-    city_order = get_route_city_order(route)
-    current_stop_index = min(max(trip.current_stop_index, 0), len(city_order) - 1)
     passengers = sorted(
         (build_passenger(db, ticket) for ticket in list_trip_tickets(db, trip)),
         key=lambda passenger: passenger.seatNumber,
@@ -182,11 +183,132 @@ def build_trip_detail(db: Session, trip: Trip) -> BusStaffTripDetail:
         boardingStartedAt=trip.boarding_started_at,
         startedAt=trip.started_at,
         finishedAt=trip.finished_at,
-        stops=[TripStopRead(cityId=city_id, cityName=db.get(City, city_id).name) for city_id in city_order],
-        currentStopIndex=current_stop_index,
+        stops=build_trip_stops(db, trip),
         passengers=passengers,
         problems=[build_problem_read(db, problem) for problem in list_trip_problems(db, trip)],
     )
+
+
+def build_trip_stops(db: Session, trip: Trip) -> list[BusStaffTripStop]:
+    if trip.itinerary_snapshot_at is not None:
+        rows = list(
+            db.scalars(
+                select(TripStop)
+                .where(TripStop.trip_id == trip.id)
+                .order_by(TripStop.stop_order)
+            ).all()
+        )
+        stops = [
+            (row.stop_order, row.city_id, row.arrival_at, row.arrived_by_id)
+            for row in rows
+        ]
+    else:
+        route = trip.frequency.route
+        stops = [
+            (order, city_id, None, None)
+            for order, city_id in enumerate(get_route_city_order(route)[1:-1], start=1)
+        ]
+
+    next_order = next(
+        (order for order, _, arrival_at, _ in stops if arrival_at is None),
+        None,
+    )
+    return [
+        BusStaffTripStop(
+            stopOrder=order,
+            cityId=city_id,
+            cityName=db.get(City, city_id).name,
+            arrivalAt=arrival_at,
+            arrivedByName=staff_name(db, arrived_by_id),
+            isNext=order == next_order,
+        )
+        for order, city_id, arrival_at, arrived_by_id in stops
+    ]
+
+
+def register_next_stop_arrival(
+    db: Session,
+    staff: Staff,
+    trip_id: int,
+    expected_next_stop_order: int,
+) -> Trip:
+    """Record only the next intermediate stop, using a version check against duplicate taps."""
+    get_staff_trip(db, staff, trip_id)
+    trip = db.scalar(
+        select(Trip)
+        .where(Trip.id == trip_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if (
+        trip is None
+        or staff.assigned_bus_id is None
+        or trip.bus_id != staff.assigned_bus_id
+        or trip.cooperative_id != staff.cooperative_id
+    ):
+        raise BusStaffTripNotFoundError("Viaje no encontrado.")
+    if trip.status != TripStatus.IN_PROGRESS:
+        raise BusStaffTripConflictError(
+            "Solo se pueden registrar paradas durante un viaje en curso."
+        )
+
+    try:
+        snapshot_trip_stops(db, trip)
+        db.flush()
+        stops = list(
+            db.scalars(
+                select(TripStop)
+                .where(TripStop.trip_id == trip.id)
+                .order_by(TripStop.stop_order)
+            ).all()
+        )
+        next_stop = next((stop for stop in stops if stop.arrival_at is None), None)
+        if next_stop is None:
+            if not stops:
+                raise BusStaffTripConflictError(
+                    "Este viaje no tiene paradas intermedias para registrar."
+                )
+            raise BusStaffTripConflictError("Todas las paradas intermedias ya fueron registradas.")
+        if next_stop.stop_order != expected_next_stop_order:
+            raise BusStaffTripConflictError(
+                "La siguiente parada cambió. Actualiza el detalle del viaje e inténtalo de nuevo."
+            )
+
+        arrival_at = now_local()
+        result = db.execute(
+            update(TripStop)
+            .where(
+                TripStop.id == next_stop.id,
+                TripStop.arrival_at.is_(None),
+            )
+            .values(arrival_at=arrival_at, arrived_by_id=staff.id)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            raise BusStaffTripConflictError(
+                "La llegada ya fue registrada. Actualiza el detalle del viaje."
+            )
+        db.commit()
+        db.refresh(next_stop)
+        db.refresh(trip)
+        return trip
+    except IntegrityError as exc:
+        db.rollback()
+        raise BusStaffTripConflictError(
+            "La llegada se actualizó en otra solicitud. Actualiza el detalle del viaje."
+        ) from exc
+    except OperationalError as exc:
+        db.rollback()
+        if (
+            db.bind is not None
+            and db.bind.dialect.name == "sqlite"
+            and "locked" in str(exc).lower()
+        ):
+            raise BusStaffTripConflictError(
+                "La llegada se actualizó en otra solicitud. Actualiza el detalle del viaje."
+            ) from exc
+        raise
 
 
 def cancel_unpaid_reservations(db: Session, trip: Trip) -> int:
@@ -290,9 +412,19 @@ def ensure_boarding(trip: Trip) -> None:
 
 
 def ensure_ticket_is_for_current_stop(db: Session, trip: Trip, ticket: Ticket) -> None:
+    snapshot_trip_stops(db, trip)
+    db.flush()
+    stops = list(
+        db.scalars(
+            select(TripStop)
+            .where(TripStop.trip_id == trip.id)
+            .order_by(TripStop.stop_order)
+        ).all()
+    )
     route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
     city_order = get_route_city_order(route)
-    current_city_id = city_order[min(max(trip.current_stop_index, 0), len(city_order) - 1)]
+    arrived_stops = [stop for stop in stops if stop.arrival_at is not None]
+    current_city_id = arrived_stops[-1].city_id if arrived_stops else city_order[0]
     if ticket.origin_city_id != current_city_id:
         raise BusStaffTripConflictError(
             "Este boleto corresponde a otra parada del recorrido."
@@ -443,7 +575,7 @@ def start_trip(db: Session, staff: Staff, trip_id: int) -> Trip:
     trip.status = TripStatus.IN_PROGRESS
     trip.started_at = now_local()
     trip.started_by_id = staff.id
-    trip.current_stop_index = 0
+    snapshot_trip_stops(db, trip)
 
     db.commit()
     db.refresh(trip)
@@ -451,20 +583,25 @@ def start_trip(db: Session, staff: Staff, trip_id: int) -> Trip:
 
 
 def move_to_next_stop(db: Session, staff: Staff, trip_id: int) -> Trip:
-    """Avanza una sola parada y mantiene habilitable el escáner para ese tramo."""
+    """Compatibilidad con clientes anteriores: registra la siguiente parada."""
     trip = get_staff_trip(db, staff, trip_id)
-    if trip.status != TripStatus.IN_PROGRESS:
-        raise BusStaffTripConflictError("Solo se puede cambiar de parada con el viaje en curso.")
-
-    route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
-    last_stop_index = len(get_route_city_order(route)) - 1
-    if trip.current_stop_index >= last_stop_index:
-        raise BusStaffTripConflictError("El bus ya se encuentra en el destino final.")
-
-    trip.current_stop_index += 1
-    db.commit()
-    db.refresh(trip)
-    return trip
+    snapshot_trip_stops(db, trip)
+    db.flush()
+    next_stop = db.scalar(
+        select(TripStop)
+        .where(TripStop.trip_id == trip.id, TripStop.arrival_at.is_(None))
+        .order_by(TripStop.stop_order)
+    )
+    if next_stop is None:
+        raise BusStaffTripConflictError(
+            "El bus ya se encuentra en el destino final."
+        )
+    return register_next_stop_arrival(
+        db,
+        staff,
+        trip_id,
+        next_stop.stop_order,
+    )
 
 
 def finish_trip(db: Session, staff: Staff, trip_id: int) -> Trip:

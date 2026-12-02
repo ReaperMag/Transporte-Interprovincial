@@ -21,6 +21,7 @@ from app.modules.schedules.models import (
 )
 from app.modules.schedules import rotation
 from app.modules.trips.models import Trip, TripStatus
+from app.modules.trips.itinerary import snapshot_trip_stops
 
 
 LOCAL_TIMEZONE = ZoneInfo("America/Guayaquil")
@@ -738,25 +739,9 @@ def save_route_sheet(
             if existing_trip is not None:
                 existing_trip.bus_id = bus.id
                 existing_trip.template_id = bus.template_id
+                snapshot_trip_stops(db, existing_trip)
             else:
-                db.add(
-                    Trip(
-                        cooperative_id=cooperative_id,
-                        frequency_id=frequency.id,
-                        bus_id=bus.id,
-                        template_id=bus.template_id,
-                        route_sheet_id=sheet.id,
-                        departure_at=_local_datetime(
-                            payload.service_date,
-                            frequency.departure_time,
-                        ),
-                        status=TripStatus.SCHEDULED,
-                    )
-                )
-    else:
-        db.add_all(
-            [
-                Trip(
+                trip = Trip(
                     cooperative_id=cooperative_id,
                     frequency_id=frequency.id,
                     bus_id=bus.id,
@@ -768,9 +753,26 @@ def save_route_sheet(
                     ),
                     status=TripStatus.SCHEDULED,
                 )
-                for frequency, bus in selected_assignments
-            ]
-        )
+                db.add(trip)
+                db.flush()
+                snapshot_trip_stops(db, trip)
+    else:
+        for frequency, bus in selected_assignments:
+            trip = Trip(
+                cooperative_id=cooperative_id,
+                frequency_id=frequency.id,
+                bus_id=bus.id,
+                template_id=bus.template_id,
+                route_sheet_id=sheet.id,
+                departure_at=_local_datetime(
+                    payload.service_date,
+                    frequency.departure_time,
+                ),
+                status=TripStatus.SCHEDULED,
+            )
+            db.add(trip)
+            db.flush()
+            snapshot_trip_stops(db, trip)
     db.commit()
     db.refresh(sheet)
     return get_route_sheet(

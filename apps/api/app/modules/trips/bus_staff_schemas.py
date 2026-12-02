@@ -39,6 +39,15 @@ class BusStaffPassenger(BaseModel):
     rejectionReason: str | None
 
 
+class BusStaffTripStop(BaseModel):
+    stopOrder: int
+    cityId: int
+    cityName: str
+    arrivalAt: datetime | None
+    arrivedByName: str | None
+    isNext: bool
+
+
 class TripProblemRead(BaseModel):
     id: int
     tripId: int
@@ -59,10 +68,15 @@ class BusStaffTripDetail(BusStaffTripSummary):
     boardingStartedAt: datetime | None
     startedAt: datetime | None
     finishedAt: datetime | None
-    stops: list[TripStopRead]
-    currentStopIndex: int
+    stops: list[BusStaffTripStop] = Field(default_factory=list)
     passengers: list[BusStaffPassenger]
     problems: list[TripProblemRead] = []
+
+
+class TripStopArrivalRequest(BaseModel):
+    """Optimistic version of the next stop shown to the bus staff."""
+
+    expectedNextStopOrder: int = Field(gt=0)
 
 
 class TicketValidationRequest(BaseModel):

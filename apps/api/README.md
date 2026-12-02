@@ -472,7 +472,7 @@ asignado desde `/api/v1/bus-staff/trips`:
 
 - `GET /api/v1/bus-staff/trips` lista los viajes programados desde un día antes
   y los que están en abordaje o en curso. `GET /{id}` muestra los pasajeros con
-  su estado y los problemas reportados.
+  su estado, las paradas intermedias en orden y los problemas reportados.
 - `POST /{id}/boarding` inicia el abordaje desde 30 minutos antes de la salida.
   Un bus solo puede tener un viaje en abordaje o en curso. Al iniciarlo se
   cierra la venta y se cancelan las reservas sin pagar o con el comprobante en
@@ -488,6 +488,13 @@ asignado desde `/api/v1/bus-staff/trips`:
 - `POST /{id}/start` pone el viaje en curso. Los boletos de quienes no
   abordaron, incluidos los rechazados, quedan como `no_show` y sus asientos se
   liberan.
+- `POST /{id}/stops/arrival` registra la llegada a la siguiente parada
+  intermedia del recorrido. Recibe `expectedNextStopOrder` como precondición
+  para evitar que una solicitud repetida avance dos paradas; el servidor
+  determina la parada pendiente y guarda la hora y el personal autenticado.
+  Solo está disponible mientras el viaje está en curso. El itinerario de cada
+  viaje conserva una instantánea del orden de paradas para que cambios
+  posteriores en la ruta no alteren su historial.
 - `POST /{id}/finish` finaliza el viaje en curso con su hora de llegada.
 - `POST /{id}/problems` reporta un problema con un comentario y un tipo
   opcional (`delay`, `mechanical` u `other`). Los oficinistas de la cooperativa

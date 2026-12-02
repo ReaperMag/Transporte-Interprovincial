@@ -93,7 +93,18 @@ export function startTrip(tripId: number): Promise<TripDetail> {
 }
 
 export function moveToNextStop(tripId: number): Promise<TripDetail> {
-  return post(`${API}/trips/${tripId}/next-stop`, 'No fue posible actualizar la parada.');
+  return registerNextStopArrival(tripId, 1);
+}
+
+export function registerNextStopArrival(
+  tripId: number,
+  expectedNextStopOrder: number,
+): Promise<TripDetail> {
+  return post(
+    `${API}/trips/${tripId}/stops/arrival`,
+    'No fue posible registrar la llegada a la parada.',
+    { expectedNextStopOrder },
+  );
 }
 
 export function finishTrip(tripId: number): Promise<TripDetail> {
