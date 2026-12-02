@@ -1,6 +1,7 @@
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.csrf import validate_request_origin
@@ -8,7 +9,10 @@ from app.core.database import get_db
 from app.core.permissions import require_admin_access, require_cooperative_access
 from app.modules.accounts.models import Account
 from app.modules.advertising import service
+from app.modules.advertising.models import AdvertisementStatus
 from app.modules.advertising.schemas import (
+    AdvertisingAdminOverview,
+    AdvertisingSlotLimitUpdate,
     ActiveAdvertisementRead,
     AdvertisementCreate,
     AdvertisementRead,
@@ -16,6 +20,7 @@ from app.modules.advertising.schemas import (
     AdvertisingSlotLimit,
     EligibleAdvertisingRoute,
     ExpiredAdvertisementsRead,
+    SimulatedCardPayment,
 )
 
 
@@ -94,6 +99,43 @@ def add_advertisement(
         ) from exc
 
 
+@router.post(
+    "/cooperatives/me/advertising/{advertisement_id}/simulate-payment",
+    response_model=AdvertisementRead,
+)
+def pay_advertisement(
+    advertisement_id: int,
+    payload: SimulatedCardPayment,
+    db: Annotated[Session, Depends(get_db)],
+    account: Annotated[Account, Depends(require_cooperative_access)],
+    _: Annotated[None, Depends(validate_request_origin)],
+) -> dict:
+    try:
+        return service.process_simulated_payment(
+            db,
+            _cooperative_id(account),
+            advertisement_id,
+            payload.card_number.get_secret_value(),
+            payload.expiry_date.get_secret_value(),
+            payload.security_code.get_secret_value(),
+        )
+    except service.AdvertisementNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La publicidad no existe en tu cooperativa.",
+        ) from exc
+    except service.AdvertisementPaymentConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La publicidad ya no admite pagos.",
+        ) from exc
+    except service.InvalidSimulatedPaymentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Los datos de la tarjeta de prueba no son válidos. Revísalos e inténtalo nuevamente.",
+        ) from exc
+
+
 @router.get(
     "/cooperatives/me/advertising",
     response_model=list[AdvertisementRead],
@@ -147,3 +189,53 @@ def expire_active_advertisements(
     __: Annotated[None, Depends(validate_request_origin)],
 ) -> dict[str, int]:
     return {"expired_count": service.expire_advertisements(db)}
+
+
+@router.get(
+    "/admin/advertising",
+    response_model=AdvertisingAdminOverview,
+)
+def read_admin_advertising(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[Account, Depends(require_admin_access)],
+    cooperative_id: int | None = Query(default=None, gt=0),
+    route_id: int | None = Query(default=None, gt=0),
+    advertisement_status: AdvertisementStatus | None = Query(
+        default=None, alias="status"
+    ),
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict:
+    if date_from is not None and date_to is not None and date_to < date_from:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La fecha final debe ser igual o posterior a la fecha inicial.",
+        )
+    return service.admin_overview(
+        db,
+        cooperative_id=cooperative_id,
+        route_id=route_id,
+        status=advertisement_status,
+        date_from=date_from,
+        date_to=date_to,
+    )
+
+
+@router.put(
+    "/admin/advertising/slot-limit",
+    response_model=AdvertisingAdminOverview,
+)
+def update_advertising_slot_limit(
+    payload: AdvertisingSlotLimitUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[Account, Depends(require_admin_access)],
+    __: Annotated[None, Depends(validate_request_origin)],
+) -> dict:
+    try:
+        service.update_slot_limit(db, payload.max_slots)
+    except service.AdvertisingLimitBelowCurrentUsageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El límite no puede ser menor que las contrataciones vigentes de alguna cooperativa.",
+        ) from exc
+    return service.admin_overview(db)

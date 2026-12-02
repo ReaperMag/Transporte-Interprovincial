@@ -17,6 +17,7 @@ const sections: readonly SidebarSection[] = [
   { to: '/cooperativa/oficinistas', label: 'Oficinistas', icon: 'users' },
   { to: '/cooperativa/personal-bus', label: 'Personal del bus', icon: 'users' },
   { to: '/cooperativa/reportes', label: 'Reportes de viajes', icon: 'receipt' },
+  { to: '/cooperativa/publicidad', label: 'Publicidad de rutas', icon: 'ticket' },
   { to: '/cooperativa/configuracion', label: 'Configuración', icon: 'settings' },
 ];
 

@@ -28,6 +28,7 @@ class AdvertisementStatus(enum.StrEnum):
 
 
 class AdvertisingPaymentMethod(enum.StrEnum):
+    CARD = "card"
     CASH = "cash"
     DEPOSIT = "deposit"
     TRANSFER = "transfer"
@@ -110,3 +111,43 @@ class RouteAdvertisementPayment(BaseModel):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     advertisement: Mapped[RouteAdvertisement] = relationship(back_populates="payment")
+    attempts: Mapped[list["RouteAdvertisementPaymentAttempt"]] = relationship(
+        back_populates="payment",
+        cascade="all, delete-orphan",
+        order_by="RouteAdvertisementPaymentAttempt.attempted_at",
+    )
+
+
+class RouteAdvertisementPaymentAttempt(BaseModel):
+    """Historial de intentos sin conservar datos de la tarjeta simulada."""
+
+    __tablename__ = "route_advertisement_payment_attempts"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_advertising_attempts_positive_amount"),
+    )
+
+    payment_id: Mapped[int] = mapped_column(
+        ForeignKey("route_advertisement_payments.id", ondelete="CASCADE"), index=True
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    method: Mapped[AdvertisingPaymentMethod] = mapped_column(str_enum(AdvertisingPaymentMethod))
+    transaction_reference: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[AdvertisingPaymentStatus] = mapped_column(str_enum(AdvertisingPaymentStatus))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    payment: Mapped[RouteAdvertisementPayment] = relationship(back_populates="attempts")
+
+
+class AdvertisingConfiguration(BaseModel):
+    """Configuración global persistida para la contratación publicitaria."""
+
+    __tablename__ = "advertising_configuration"
+    __table_args__ = (
+        CheckConstraint(
+            "max_slots_per_cooperative > 0",
+            name="ck_advertising_config_positive_slots",
+        ),
+    )
+
+    max_slots_per_cooperative: Mapped[int] = mapped_column(nullable=False)
