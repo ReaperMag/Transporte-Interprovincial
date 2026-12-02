@@ -1,4 +1,4 @@
-import type { TripSearchResult } from '../services/trip.service';
+import type { RoutePathPoint, TripSearchResult } from '../services/trip.service';
 
 export interface DepartureParts {
   date: string;
@@ -96,4 +96,11 @@ export function getSeatLevel(availableSeats: number): 'low' | 'medium' | 'high' 
  */
 export function getSeatSelectionPath(trip: TripSearchResult): string {
   return `/pasajero/viajes/${trip.tripId}/asientos?origen=${trip.originCityId}&destino=${trip.destinationCityId}`;
+}
+
+export type MappablePoint = RoutePathPoint & { latitude: number; longitude: number };
+
+/** Indica si un punto del recorrido tiene coordenadas para dibujarlo en el mapa. */
+export function hasCoordinates(point: RoutePathPoint): point is MappablePoint {
+  return point.latitude !== null && point.longitude !== null;
 }
