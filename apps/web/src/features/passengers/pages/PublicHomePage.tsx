@@ -62,7 +62,7 @@ export function PublicHomePage() {
           ))}
         </div>
         <div className="public-home__hero-content">
-          <p className="public-home__eyebrow">TRANSPORTE INTERPROVINCIAL</p>
+          <p className="public-home__eyebrow">RUTAECUADOR</p>
           <h1>Tu próximo destino está más cerca</h1>
           <p>
             Descubre rutas, compara horarios y organiza tus viajes en un solo lugar. Encuentra tu

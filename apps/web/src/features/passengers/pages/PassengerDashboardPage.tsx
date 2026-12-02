@@ -49,7 +49,7 @@ export function PassengerDashboardPage({ isPublic = false }: { isPublic?: boolea
   return (
     <section className="passenger-dashboard" aria-label="Panel principal del pasajero">
       <header className="passenger-dashboard__header">
-        <p className="passenger-dashboard__eyebrow">TRANSPORTE INTERPROVINCIAL</p>
+        <p className="passenger-dashboard__eyebrow">RUTAECUADOR</p>
         <h1>
           {isPublic
             ? 'Tu próximo viaje comienza aquí'
