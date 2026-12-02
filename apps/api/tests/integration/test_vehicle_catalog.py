@@ -208,3 +208,64 @@ def test_migrating_before_loading_the_catalog_does_not_duplicate_brands(test_env
         names = list(db.scalars(select(BodyworkBrand.name)))
 
     assert sorted(names) == sorted(BODYWORK_BRANDS)
+
+
+def test_api_strips_the_word_carrocerias_when_creating_or_editing_bodyworks(test_environment):
+    client, engine = test_environment
+    seed_catalog(engine)
+    login_as_admin(client)
+    origin = {"Origin": settings.frontend_origin}
+
+    created = client.post(
+        f"{CATALOG_URL}/bodyworks",
+        json={"name": "  CARROCERIAS   Nueva  Marca ", "location": "Guaranda"},
+        headers=origin,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["name"] == "Nueva Marca"
+
+    edited = client.patch(
+        f"{CATALOG_URL}/bodyworks/{created.json()['id']}",
+        json={"name": "Carrocerías Marca Editada", "location": "Guaranda"},
+        headers=origin,
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["name"] == "Marca Editada"
+
+    # Tras quitar el prefijo, «Cepeda» ya existe en el catálogo precargado.
+    duplicate = client.post(
+        f"{CATALOG_URL}/bodyworks",
+        json={"name": "Carrocerías Cepeda", "location": "Ambato"},
+        headers=origin,
+    )
+    assert duplicate.status_code == 409
+
+
+def test_api_rejects_a_bodywork_named_only_carrocerias(test_environment):
+    client, engine = test_environment
+    seed_catalog(engine)
+    login_as_admin(client)
+
+    response = client.post(
+        f"{CATALOG_URL}/bodyworks",
+        json={"name": "Carrocerías", "location": "Guaranda"},
+        headers={"Origin": settings.frontend_origin},
+    )
+
+    assert response.status_code == 422
+    assert "Carrocerías" in response.json()["detail"]
+
+
+def test_api_keeps_the_word_in_chassis_brands(test_environment):
+    client, engine = test_environment
+    seed_catalog(engine)
+    login_as_admin(client)
+
+    response = client.post(
+        f"{CATALOG_URL}/chassis",
+        json={"name": "Carrocerías Chasis", "originCountry": "Ecuador"},
+        headers={"Origin": settings.frontend_origin},
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["name"] == "Carrocerías Chasis"

@@ -23,6 +23,10 @@ class DuplicateCatalogItemError(Exception):
     pass
 
 
+class InvalidCatalogNameError(ValueError):
+    """El nombre quedó vacío después de limpiarlo."""
+
+
 def _normalize_name(value: str) -> str:
     decomposed = normalize("NFKD", value.casefold())
     return " ".join(
@@ -145,6 +149,21 @@ def list_items(db: Session, model: type[ChassisBrand] | type[BodyworkBrand]):
     return db.scalars(select(model).order_by(func.lower(model.name), model.id)).all()
 
 
+def _clean_item_name(model: type[ChassisBrand] | type[BodyworkBrand], name: str) -> str:
+    """
+    Une los espacios repetidos y, en las carrocerías, quita la palabra «Carrocerías»
+    del inicio, porque la sección ya indica que son carrocerías (issue #105).
+    """
+    clean_name = " ".join(name.split())
+    if model is BodyworkBrand:
+        clean_name = strip_bodywork_prefix(clean_name)
+        if not clean_name:
+            raise InvalidCatalogNameError(
+                "Escribe el nombre de la marca; no hace falta la palabra «Carrocerías»."
+            )
+    return clean_name
+
+
 def create_item(
     db: Session,
     model: type[ChassisBrand] | type[BodyworkBrand],
@@ -156,7 +175,7 @@ def create_item(
     return _create_item(
         db,
         model,
-        " ".join(name.split()),
+        _clean_item_name(model, name),
         image_url,
         origin_country,
         location,
@@ -173,13 +192,14 @@ def update_item(
     location: str | None = None,
 ):
     item = _get_item(db, model, item_id)
+    name = _clean_item_name(model, name)
     normalized_name = _normalize_name(name)
     duplicate = db.scalar(
         select(model).where(model.normalized_name == normalized_name, model.id != item_id)
     )
     if duplicate is not None:
         raise DuplicateCatalogItemError
-    item.name = " ".join(name.split())
+    item.name = name
     item.normalized_name = normalized_name
     if model is ChassisBrand:
         item.image_url = image_url
