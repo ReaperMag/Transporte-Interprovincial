@@ -12,6 +12,7 @@ import { RouteLocationPicker } from './RouteLocationPicker';
 interface RouteStopDraft {
   cityId: string;
   minutes: string;
+  distanceKm: string;
   province: string;
   canton: string;
 }
@@ -54,6 +55,7 @@ export function CreateRouteModal({
     String(initialDestination?.id ?? ''),
   );
   const [duration, setDuration] = useState('240');
+  const [totalDistanceKm, setTotalDistanceKm] = useState('200');
   const [stops, setStops] = useState<RouteStopDraft[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,9 +129,14 @@ export function CreateRouteModal({
     if (!Number.isInteger(durationMinutes) || durationMinutes < 10 || durationMinutes > 1440) {
       return 'La duración debe estar entre 10 y 1440 minutos.';
     }
+    const totalKm = Number(totalDistanceKm);
+    if (!Number.isFinite(totalKm) || totalKm <= 0) {
+      return 'Indica una distancia total mayor que cero.';
+    }
 
     const usedCities = new Set([originCityId, destinationCityId]);
     let previousMinutes = 0;
+    let previousDistanceKm = 0;
     for (const [index, stop] of stops.entries()) {
       if (!stop.province || !stop.canton || !stop.cityId) {
         return `Selecciona la provincia y cantón de la parada ${index + 1}.`;
@@ -149,6 +156,18 @@ export function CreateRouteModal({
         return 'Cada parada debe ocurrir antes de la llegada al destino.';
       }
       previousMinutes = minutes;
+
+      const distanceKm = Number(stop.distanceKm);
+      if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+        return `Indica los kilómetros de la parada ${index + 1}.`;
+      }
+      if (distanceKm <= previousDistanceKm) {
+        return 'Los kilómetros de las paradas deben ir en orden creciente.';
+      }
+      if (distanceKm >= totalKm) {
+        return 'Cada parada debe encontrarse antes del destino principal.';
+      }
+      previousDistanceKm = distanceKm;
     }
     return null;
   };
@@ -169,9 +188,11 @@ export function CreateRouteModal({
         originCityId: Number(originCityId),
         destinationCityId: Number(destinationCityId),
         durationMinutes: Number(duration),
+        totalDistanceKm: Number(totalDistanceKm),
         stops: stops.map((stop) => ({
           cityId: Number(stop.cityId),
           minutesFromOrigin: Number(stop.minutes),
+          distanceFromOriginKm: Number(stop.distanceKm),
         })),
       });
       onCreated(created);
@@ -298,6 +319,18 @@ export function CreateRouteModal({
               onChange={(event) => setDuration(event.target.value)}
             />
           </label>
+          <label>
+            Distancia total del recorrido (km)
+            <input
+              type="number"
+              onKeyDown={preventNonNumericKeys}
+              min={1}
+              step="0.01"
+              required
+              value={totalDistanceKm}
+              onChange={(event) => setTotalDistanceKm(event.target.value)}
+            />
+          </label>
 
           {stops.length > 0 && (
             <div className="cooperative-routes__stop-list">
@@ -341,6 +374,21 @@ export function CreateRouteModal({
                       required
                       value={stop.minutes}
                       onChange={(event) => updateStop(index, { minutes: event.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Kilómetros desde el origen
+                    <input
+                      type="number"
+                      onKeyDown={preventNonNumericKeys}
+                      min={0.01}
+                      max={Number(totalDistanceKm) - 0.01}
+                      step="0.01"
+                      required
+                      value={stop.distanceKm}
+                      onChange={(event) =>
+                        updateStop(index, { distanceKm: event.target.value })
+                      }
                     />
                   </label>
                   <button
@@ -399,7 +447,7 @@ export function CreateRouteModal({
               onClick={() =>
                 setStops((current) => [
                   ...current,
-                  { cityId: '', minutes: '', province: '', canton: '' },
+                  { cityId: '', minutes: '', distanceKm: '', province: '', canton: '' },
                 ])
               }
               disabled={!originCityId || !destinationCityId || stops.length >= 20}

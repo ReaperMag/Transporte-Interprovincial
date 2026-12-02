@@ -105,6 +105,7 @@ export interface RoutePathPoint {
   order: number;
   kind: 'origin' | 'stop' | 'destination';
   minutesFromOrigin: number | null;
+  distanceFromOriginKm: number | string | null;
   latitude: number | null;
   longitude: number | null;
   /** False si el punto queda fuera del tramo buscado. */
@@ -119,6 +120,7 @@ export interface RoutePathSegment {
   /** True si sigue la carretera; false si es una línea recta de respaldo. */
   isRoad: boolean;
   inSegment: boolean;
+  distanceKm: number | string | null;
 }
 
 export interface TripRoutePath {

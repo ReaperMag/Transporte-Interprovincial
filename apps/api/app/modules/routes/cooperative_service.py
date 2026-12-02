@@ -47,6 +47,7 @@ def _route_read(route: Route) -> dict:
         "destination_city": route.destination_city.name,
         "destination_province": route.destination_city.province,
         "duration_minutes": route.duration_minutes,
+        "total_distance_km": route.total_distance_km,
         "route_type": route.route_type,
         "is_active": route.is_active,
         "stops": [
@@ -56,6 +57,7 @@ def _route_read(route: Route) -> dict:
                 "province": stop.city.province,
                 "stop_order": stop.stop_order,
                 "minutes_from_origin": stop.minutes_from_origin,
+                "distance_from_origin_km": stop.distance_from_origin_km,
             }
             for stop in route.stops
         ],
@@ -159,11 +161,13 @@ def create_route(
         destination_city_id=payload.destination_city_id,
         route_type=RouteType.WITH_STOPS if payload.stops else RouteType.DIRECT,
         duration_minutes=payload.duration_minutes,
+        total_distance_km=payload.total_distance_km,
         stops=[
             RouteStop(
                 city_id=stop.city_id,
                 stop_order=index,
                 minutes_from_origin=stop.minutes_from_origin,
+                distance_from_origin_km=stop.distance_from_origin_km,
             )
             for index, stop in enumerate(payload.stops, start=1)
         ],

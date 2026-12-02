@@ -26,6 +26,12 @@ class PublicTripFare(BaseModel):
     price: Decimal
 
 
+class TripRouteStop(BaseModel):
+    cityId: int
+    cityName: str
+    distanceFromOriginKm: Decimal | None = None
+
+
 class TripSeatsResponse(BaseModel):
     tripId: int
     originCityId: int
@@ -38,6 +44,8 @@ class TripSeatsResponse(BaseModel):
 
     seats: list[SeatAvailability]
     fares: list[PublicTripFare] = Field(default_factory=list)
+    routeStops: list[TripRouteStop] = Field(default_factory=list)
+    totalDistanceKm: Decimal | None = None
 
 
 class PublicTripSeatsResponse(TripSeatsResponse):

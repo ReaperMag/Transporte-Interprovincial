@@ -103,6 +103,43 @@ def ensure_bus_catalog_columns(db_engine: Engine) -> None:
 def init_db() -> None:
     """Crea las tablas que aún no existen y aplica cambios aditivos de esquema."""
     create_schema_tables(engine)
+    route_columns = {
+        column["name"] for column in inspect(engine).get_columns("routes")
+    }
+    if "total_distance_km" not in route_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE routes "
+                    "ADD COLUMN total_distance_km NUMERIC(10, 2)"
+                )
+            )
+    route_stop_columns = {
+        column["name"] for column in inspect(engine).get_columns("route_stops")
+    }
+    if "distance_from_origin_km" not in route_stop_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE route_stops "
+                    "ADD COLUMN distance_from_origin_km NUMERIC(10, 2)"
+                )
+            )
+    trip_stop_columns = {
+        column["name"] for column in inspect(engine).get_columns("trip_stops")
+    }
+    stop_boarding_columns = {
+        "boarding_started_at": "DATETIME",
+        "boarding_started_by_id": "INTEGER",
+        "boarding_finished_at": "DATETIME",
+        "boarding_finished_by_id": "INTEGER",
+    }
+    with engine.begin() as connection:
+        for column_name, column_type in stop_boarding_columns.items():
+            if column_name not in trip_stop_columns:
+                connection.execute(
+                    text(f"ALTER TABLE trip_stops ADD COLUMN {column_name} {column_type}")
+                )
     from app.modules.advertising.schema import ensure_cooperative_advertising_assignments
 
     ensure_cooperative_advertising_assignments(engine)

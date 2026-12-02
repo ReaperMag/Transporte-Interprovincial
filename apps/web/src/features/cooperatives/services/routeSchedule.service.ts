@@ -11,6 +11,7 @@ export interface RouteStop {
   province: string;
   stopOrder: number;
   minutesFromOrigin: number;
+  distanceFromOriginKm: number | null;
 }
 
 export interface CooperativeRouteFare {
@@ -31,6 +32,7 @@ export interface CooperativeRoute {
   destinationCity: string;
   destinationProvince: string;
   durationMinutes: number | null;
+  totalDistanceKm: number | null;
   routeType: 'direct' | 'with_stops';
   isActive: boolean;
   stops: RouteStop[];
@@ -146,7 +148,12 @@ export function createCooperativeRoute(input: {
   originCityId: number;
   destinationCityId: number;
   durationMinutes: number;
-  stops: Array<{ cityId: number; minutesFromOrigin: number }>;
+  totalDistanceKm: number;
+  stops: Array<{
+    cityId: number;
+    minutesFromOrigin: number;
+    distanceFromOriginKm: number;
+  }>;
 }): Promise<CooperativeRoute> {
   return request<CooperativeRoute>(`${routePlanningUrl}/routes`, {
     method: 'POST',

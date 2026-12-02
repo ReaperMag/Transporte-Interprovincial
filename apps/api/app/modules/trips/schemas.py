@@ -52,6 +52,7 @@ class RoutePathPoint(BaseModel):
     order: int
     kind: Literal["origin", "stop", "destination"]
     minutesFromOrigin: int | None = None
+    distanceFromOriginKm: Decimal | None = None
     latitude: float | None = None
     longitude: float | None = None
     # False cuando el punto queda fuera del tramo que el pasajero busca.
@@ -66,6 +67,7 @@ class RoutePathSegment(BaseModel):
     # True si sigue la carretera; False si es una línea recta de respaldo.
     isRoad: bool
     inSegment: bool = True
+    distanceKm: Decimal | None = None
 
 
 class TripBusDetails(BaseModel):

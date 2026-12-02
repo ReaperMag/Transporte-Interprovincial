@@ -46,6 +46,10 @@ class BusStaffTripStop(BaseModel):
     arrivalAt: datetime | None
     arrivedByName: str | None
     isNext: bool
+    boardingStartedAt: datetime | None = None
+    boardingStartedByName: str | None = None
+    boardingFinishedAt: datetime | None = None
+    boardingFinishedByName: str | None = None
 
 
 class TripProblemRead(BaseModel):

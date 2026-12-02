@@ -68,6 +68,10 @@ export interface TripStop {
   arrivalAt: string | null;
   arrivedByName: string | null;
   isNext: boolean;
+  boardingStartedAt: string | null;
+  boardingStartedByName: string | null;
+  boardingFinishedAt: string | null;
+  boardingFinishedByName: string | null;
 }
 
 export interface TripDetail extends TripSummary {

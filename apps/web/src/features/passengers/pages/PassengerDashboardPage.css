@@ -1,756 +1,3 @@
-.passenger-dashboard {
-  max-width: 1140px;
-  margin: 0 auto;
-  color: #14212b;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  padding-bottom: 48px;
-}
-
-.passenger-dashboard__header {
-  margin-bottom: 24px;
-}
-
-.passenger-dashboard__eyebrow {
-  margin: 0 0 6px;
-  color: #0e5a6b;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-
-.passenger-dashboard__header h1 {
-  margin: 0;
-  color: #14212b;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
-  letter-spacing: -0.04em;
-}
-
-.passenger-dashboard__header p:last-child {
-  margin: 8px 0 0;
-  color: #5b6670;
-  font-size: 0.92rem;
-  max-width: 720px;
-}
-
-/* Accesos directos rápidos */
-.passenger-dashboard__quick-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-  margin-bottom: 32px;
-}
-
-.passenger-dashboard__quick-link {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #ffffff;
-  border: 1px solid #e2ded7;
-  border-radius: 12px;
-  text-decoration: none;
-  color: #14212b;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(20, 33, 43, 0.03);
-}
-
-.passenger-dashboard__quick-link:hover {
-  border-color: #0e5a6b;
-  box-shadow: 0 8px 20px rgba(14, 90, 107, 0.08);
-  transform: translateY(-1px);
-}
-
-.passenger-dashboard__quick-link span {
-  font-size: 1.6rem;
-}
-
-.passenger-dashboard__quick-link strong {
-  display: block;
-  font-size: 0.95rem;
-  color: #0e5a6b;
-}
-
-.passenger-dashboard__quick-link small {
-  display: block;
-  font-size: 0.75rem;
-  color: #6a747d;
-  margin-top: 2px;
-}
-
-/* Sección de Rutas */
-.passenger-dashboard__routes-section {
-  background: #ffffff;
-  border: 1px solid #e0ddd7;
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 10px 24px rgba(20, 33, 43, 0.04);
-}
-
-.passenger-dashboard__routes-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.passenger-dashboard__routes-header h2 {
-  margin: 0;
-  font-size: 1.35rem;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  color: #14212b;
-}
-
-.passenger-dashboard__routes-header p {
-  margin: 6px 0 0;
-  color: #6a747d;
-  font-size: 0.85rem;
-}
-
-.passenger-dashboard__city-filters {
-  display: grid;
-  flex: 1 1 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.passenger-dashboard__location-filter {
-  min-width: 0;
-  margin: 0;
-  border: 1px solid #e0ddd7;
-  border-radius: 12px;
-  padding: 14px;
-  background: #f9f8f5;
-}
-
-.passenger-dashboard__location-filter legend {
-  padding: 0 6px;
-  color: #0e5a6b;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.passenger-dashboard__location-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.passenger-dashboard__filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #4a5568;
-  min-width: 0;
-}
-
-.passenger-dashboard__filter-field select,
-.passenger-dashboard__filter-field input {
-  width: 100%;
-  min-height: 40px;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background-color: #f8fafc;
-  color: #1e293b;
-  font-size: 0.85rem;
-  font-family: inherit;
-  outline: none;
-}
-
-.passenger-dashboard__filter-field select:focus,
-.passenger-dashboard__filter-field input:focus {
-  border-color: #0e5a6b;
-  background-color: #ffffff;
-}
-
-.passenger-dashboard__filter-field select:disabled,
-.passenger-dashboard__filter-field input:disabled {
-  color: #64748b;
-  cursor: not-allowed;
-}
-
-.passenger-dashboard__city-filters > .passenger-dashboard__error {
-  grid-column: 1 / -1;
-}
-
-/* Calendario para elegir la fecha del viaje */
-.passenger-dashboard__date-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding-bottom: 16px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid #edebe7;
-}
-
-.passenger-dashboard__date-title {
-  color: #0e5a6b;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.passenger-dashboard__date-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.passenger-dashboard__date-input {
-  padding: 9px 12px;
-  border: 1px solid #dedbd4;
-  border-radius: 10px;
-  background: #f7f6f3;
-  color: #14212b;
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.passenger-dashboard__date-input:focus-visible {
-  outline: 2px solid #0e5a6b;
-  outline-offset: 2px;
-}
-
-.passenger-dashboard__date-step {
-  width: 40px;
-  height: 40px;
-  border: 1px solid #dedbd4;
-  border-radius: 10px;
-  background: #f7f6f3;
-  color: #0e5a6b;
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.passenger-dashboard__date-step:hover:not(:disabled) {
-  background: #eae7e0;
-}
-
-.passenger-dashboard__date-step:disabled {
-  color: #b5b0a6;
-  cursor: not-allowed;
-}
-
-.passenger-dashboard__date-summary {
-  margin: 0;
-  color: #5b6670;
-  font-size: 0.88rem;
-}
-
-.passenger-dashboard__date-summary::first-letter {
-  text-transform: uppercase;
-}
-
-.passenger-dashboard__date-picker > .passenger-dashboard__error {
-  margin: 0;
-}
-
-/* Resultados: la lista de viajes y, a la derecha, el resumen del viaje elegido.
-   El área decide si caben las dos columnas según su propio ancho. */
-.passenger-trip-results-area {
-  container: trip-results / inline-size;
-}
-
-.passenger-trip-results {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@container trip-results (min-width: 900px) {
-  .passenger-trip-results--with-summary {
-    grid-template-columns: minmax(0, 1fr) 300px;
-  }
-
-  .passenger-trip-results__summary {
-    position: sticky;
-    top: 16px;
-  }
-}
-
-/* Lista de viajes: una fila de ancho completo por viaje. Cada fila se adapta al
-   ancho de la lista (más angosta cuando el resumen ocupa la derecha). */
-.passenger-dashboard__trip-list {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Resumen del viaje elegido */
-.passenger-trip-summary {
-  padding: 18px;
-  border: 1px solid #e0ddd7;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow: 0 8px 24px rgba(20, 33, 43, 0.06);
-}
-
-.passenger-trip-summary--empty {
-  border-style: dashed;
-  background: #f9f8f5;
-  box-shadow: none;
-  color: #6a747d;
-  font-size: 0.88rem;
-  text-align: center;
-}
-
-.passenger-trip-summary--empty p {
-  margin: 12px 0;
-}
-
-.passenger-trip-summary__eyebrow {
-  margin: 0 0 4px;
-  color: #0e5a6b;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.passenger-trip-summary__route {
-  margin: 0 0 12px;
-  color: #14212b;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 1.15rem;
-}
-
-.passenger-trip-summary__route span {
-  color: #9aa5b1;
-  font-size: 0.9rem;
-}
-
-.passenger-trip-summary__details {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px dashed #e6e3dd;
-}
-
-.passenger-trip-summary__details div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.82rem;
-}
-
-.passenger-trip-summary__details dt {
-  color: #6a747d;
-}
-
-.passenger-trip-summary__details dd {
-  margin: 0;
-  color: #14212b;
-  font-weight: 600;
-  text-align: right;
-}
-
-.passenger-trip-summary__subtitle {
-  margin: 0 0 8px;
-  color: #14212b;
-  font-size: 0.85rem;
-}
-
-.passenger-trip-summary__fieldset {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 14px;
-  padding: 0;
-  border: 0;
-}
-
-.passenger-trip-summary__fieldset legend {
-  padding: 0;
-}
-
-.passenger-trip-summary__fare-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid #e0ddd7;
-  border-radius: 10px;
-  font-size: 0.85rem;
-}
-.passenger-trip-summary__fare-option > div:first-child {
-  display: grid;
-  gap: 2px;
-}
-.passenger-trip-summary__fare-option strong {
-  color: #0e5a6b;
-}
-
-.passenger-trip-summary__tickets {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.passenger-trip-summary__tickets .passenger-trip-summary__subtitle {
-  margin: 0;
-}
-
-.passenger-trip-summary__stepper {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.passenger-trip-summary__stepper button {
-  width: 36px;
-  height: 36px;
-  border: 1px solid #dedbd4;
-  border-radius: 10px;
-  background: #f7f6f3;
-  color: #0e5a6b;
-  font-size: 1.1rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.passenger-trip-summary__stepper button:disabled {
-  color: #b5b0a6;
-  cursor: not-allowed;
-}
-
-.passenger-trip-summary__stepper output {
-  min-width: 32px;
-  color: #14212b;
-  font-size: 1rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.passenger-trip-summary__total {
-  padding-top: 12px;
-  border-top: 1px dashed #e6e3dd;
-}
-
-.passenger-trip-summary__breakdown,
-.passenger-trip-summary__total-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-}
-
-.passenger-trip-summary__breakdown {
-  color: #55626d;
-  font-size: 0.82rem;
-}
-.passenger-trip-summary__breakdown {
-  flex-direction: column;
-  gap: 3px;
-}
-
-.passenger-trip-summary__total-line {
-  align-items: baseline;
-  margin-top: 6px;
-  color: #14212b;
-  font-weight: 700;
-}
-
-.passenger-trip-summary__total-line strong {
-  color: #0e5a6b;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 1.5rem;
-}
-
-.passenger-trip-summary__continue {
-  margin-top: 14px;
-  padding: 12px 14px;
-  font-size: 0.9rem;
-}
-
-.passenger-trip-summary__note {
-  margin: 8px 0 0;
-  color: #6a747d;
-  font-size: 0.74rem;
-  line-height: 1.4;
-}
-
-/* Fila de viaje. El área «main» lleva las columnas; debajo, el área «details»
-   (el «Ver más») muestra el mapa del recorrido. */
-.passenger-trip-row {
-  display: grid;
-  grid-template-areas:
-    'main'
-    'details';
-  background: #ffffff;
-  border: 1px solid #e0ddd7;
-  border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(20, 33, 43, 0.03);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.passenger-trip-row:not(.passenger-trip-row--past):hover {
-  border-color: #0e5a6b;
-  box-shadow: 0 8px 24px rgba(14, 90, 107, 0.1);
-}
-
-/* Fila que se puede elegir y fila elegida */
-.passenger-trip-row--selectable {
-  cursor: pointer;
-}
-
-.passenger-trip-row--selected,
-.passenger-trip-row--selected:not(.passenger-trip-row--past):hover {
-  border-color: #0e5a6b;
-  background: #f2f8f8;
-  box-shadow: 0 0 0 2px rgba(14, 90, 107, 0.25);
-}
-
-/* Fila pasada / bloqueada */
-.passenger-trip-row--past {
-  background: #faf9f6;
-  border-color: #e5e3de;
-  opacity: 0.72;
-}
-
-.passenger-trip-row__main {
-  grid-area: main;
-  display: grid;
-  grid-template-columns:
-    minmax(96px, 0.8fr) minmax(170px, 1.4fr) minmax(140px, 1.1fr) minmax(110px, 0.8fr)
-    minmax(150px, 1.1fr) minmax(170px, 1fr);
-  grid-template-areas: 'schedule route company seats fares actions';
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-}
-
-.passenger-trip-row__cell {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.passenger-trip-row__cell strong {
-  color: #14212b;
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-
-.passenger-trip-row__schedule {
-  grid-area: schedule;
-}
-
-.passenger-trip-row__route {
-  grid-area: route;
-}
-
-.passenger-trip-row__company {
-  grid-area: company;
-}
-
-.passenger-trip-row__seats {
-  grid-area: seats;
-}
-
-.passenger-trip-row__fares {
-  grid-area: fares;
-}
-
-.passenger-trip-row__actions {
-  grid-area: actions;
-}
-
-.passenger-trip-row__label {
-  color: #6a747d;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.passenger-trip-row__muted {
-  color: #6a747d;
-  font-size: 0.74rem;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__time {
-  color: #0e5a6b;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 1.6rem;
-  line-height: 1.1;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__route-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: #0e5a6b;
-  font-size: 1.05rem;
-}
-
-.passenger-trip-row--past .passenger-trip-row__time,
-.passenger-trip-row--past .passenger-trip-row__route-line {
-  color: #55626d;
-}
-
-.passenger-trip-row__arrival {
-  color: #14212b;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__price {
-  color: #0e5a6b;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 1.35rem;
-  line-height: 1.1;
-}
-
-.passenger-trip-row__price small {
-  color: #6a747d;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.passenger-trip-row--past .passenger-trip-row__price {
-  color: #55626d;
-}
-
-.passenger-trip-row__arrow {
-  color: #9aa5b1;
-  font-size: 0.9rem;
-}
-
-.passenger-trip-row__status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.passenger-trip-badge {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-.passenger-trip-badge--active {
-  background: #e6f4ea;
-  color: #137333;
-  border: 1px solid #ceead6;
-}
-
-.passenger-trip-badge--past {
-  background: #fce8e6;
-  color: #c5221f;
-  border: 1px solid #fad2cf;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__seat-count--low {
-  color: #b91c1c;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__seat-count--medium {
-  color: #d97706;
-}
-
-.passenger-trip-row__cell .passenger-trip-row__seat-count--high {
-  color: #15803d;
-}
-
-.passenger-trip-row__fare-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.passenger-trip-row__fare-tag {
-  background: #f1f0eb;
-  padding: 2px 7px;
-  border-radius: 6px;
-  color: #55626d;
-  font-size: 0.72rem;
-}
-
-.passenger-trip-row__fare-tag strong {
-  color: #0e5a6b;
-  font-size: inherit;
-}
-
-/* Acciones */
-.passenger-trip-row__select {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: #0e5a6b;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.passenger-trip-row__select input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: #0e5a6b;
-  cursor: pointer;
-}
-
-.passenger-trip-row__actions {
-  gap: 8px;
-}
-
-.passenger-trip-row__button {
-  display: block;
-  width: 100%;
-  padding: 10px 14px;
-  text-align: center;
-  border-radius: 8px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  text-decoration: none;
-  border: none;
-  cursor: pointer;
-  transition: background 0.15s ease;
-  box-sizing: border-box;
-}
-
-.passenger-trip-row__button--primary {
-  background: #0e5a6b;
-  color: #ffffff;
-}
-
-.passenger-trip-row__button--primary:hover {
-  background: #093c47;
-}
-
-.passenger-trip-row__button--secondary {
-  background: #ffffff;
-  color: #0e5a6b;
-  border: 1px solid #0e5a6b;
-}
-
-.passenger-trip-row__button--secondary:hover {
-  background: #eef5f6;
-}
-
-/* Área «details»: mapa del recorrido y lista de paradas */
 .passenger-trip-row__details {
   grid-area: details;
   border-top: 1px solid #e5e3de;
@@ -758,12 +5,6 @@
   cursor: default;
 }
 
-.passenger-trip-details__body {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
 .passenger-trip-details__tabs {
   display: flex;
   gap: 6px;
@@ -773,6 +14,7 @@
   border-radius: 10px;
   background: #f5f8f8;
 }
+
 .passenger-trip-details__tabs button {
   flex: 1;
   min-height: 38px;
@@ -784,25 +26,36 @@
   font-weight: 700;
   cursor: pointer;
 }
+
 .passenger-trip-details__tabs button.is-active {
   background: #0e5a6b;
   color: #fff;
   box-shadow: 0 3px 8px rgba(14, 90, 107, 0.18);
 }
+
+.passenger-trip-details__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
 .passenger-trip-details__bus {
   display: grid;
   grid-template-columns: minmax(220px, 1.15fr) minmax(260px, 1fr);
   gap: 18px;
   align-items: start;
 }
+
 .passenger-trip-details__bus-photo {
   width: 100%;
   max-height: 360px;
   border-radius: 14px;
   object-fit: cover;
   background: #edf2f2;
-  box-shadow: 0 8px 22px rgba(23, 70, 79, 0.10);
+  box-shadow: 0 8px 22px rgba(23, 70, 79, 0.1);
 }
+
 .passenger-trip-details__bus-placeholder {
   display: grid;
   min-height: 220px;
@@ -814,6 +67,7 @@
     #edf4f4;
   color: #31545c;
 }
+
 .passenger-trip-details__bus-placeholder span {
   align-self: end;
   font-size: 2rem;
@@ -821,10 +75,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
 .passenger-trip-details__bus-placeholder small {
   align-self: start;
   color: #718089;
 }
+
 .passenger-trip-details__bus-gallery {
   grid-column: 1;
   display: grid;
@@ -832,18 +88,21 @@
   gap: 8px;
   margin-top: 10px;
 }
+
 .passenger-trip-details__bus-gallery img {
   width: 100%;
   height: 74px;
   border-radius: 8px;
   object-fit: cover;
 }
+
 .passenger-trip-details__bus-data {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
 }
+
 .passenger-trip-details__bus-data div {
   min-width: 0;
   padding: 10px 12px;
@@ -851,12 +110,14 @@
   border-radius: 9px;
   background: #fbfdfd;
 }
+
 .passenger-trip-details__bus-data dt {
   color: #718089;
   font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
 }
+
 .passenger-trip-details__bus-data dd {
   margin: 3px 0 0;
   color: #183d45;
@@ -916,247 +177,20 @@
   .passenger-trip-details__body {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .passenger-trip-details__bus {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .passenger-trip-details__bus-gallery {
     grid-column: 1;
   }
+
   .passenger-trip-details__bus-data {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .passenger-trip-map {
     height: 260px;
-  }
-}
-
-/* «Reservar» del buscador público: lleva a iniciar sesión si no hay cuenta */
-.passenger-trip-row__button--reserve {
-  background: #f0c27d;
-  color: #173a42;
-}
-
-.passenger-trip-row__button--reserve:hover {
-  background: #f7d6a4;
-}
-
-.passenger-trip-row__button--disabled {
-  background: #e2ded7;
-  color: #7d8790;
-  cursor: not-allowed;
-}
-
-.passenger-trip-row__past-hint {
-  margin: 0;
-  font-size: 0.7rem;
-  color: #c5221f;
-  text-align: center;
-  line-height: 1.3;
-}
-
-.passenger-dashboard__empty {
-  padding: 40px 20px;
-  text-align: center;
-  background: #f9f8f5;
-  border-radius: 12px;
-  border: 1px dashed #d5d1c8;
-}
-
-.passenger-dashboard__empty h3 {
-  margin: 0 0 6px;
-  font-size: 1.1rem;
-  color: #14212b;
-}
-
-.passenger-dashboard__empty p {
-  margin: 0;
-  color: #6a747d;
-  font-size: 0.85rem;
-}
-
-.passenger-dashboard__loading {
-  padding: 30px;
-  text-align: center;
-  color: #6a747d;
-  font-size: 0.9rem;
-}
-
-.passenger-dashboard__error {
-  padding: 12px 16px;
-  background: #fdf2f2;
-  border: 1px solid #f8b4b4;
-  color: #9b1c1c;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  margin-bottom: 16px;
-}
-
-.passenger-trip-summary:focus {
-  outline: none;
-}
-
-/* Barra inferior del viaje elegido en pantallas angostas. Se muestra solo mientras
-   el resumen (debajo de la lista) no está a la vista. */
-.passenger-trip-summary-bar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  border-top: 1px solid #e0ddd7;
-  background: #ffffff;
-  box-shadow: 0 -8px 24px rgba(20, 33, 43, 0.12);
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-}
-
-.passenger-trip-summary-bar__info {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.passenger-trip-summary-bar__info span {
-  overflow: hidden;
-  color: #55626d;
-  font-size: 0.76rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.passenger-trip-summary-bar__info strong {
-  color: #0e5a6b;
-  font-size: 0.98rem;
-}
-
-.passenger-trip-summary-bar__button {
-  flex: 0 0 auto;
-  padding: 11px 16px;
-  border: none;
-  border-radius: 8px;
-  background: #0e5a6b;
-  color: #ffffff;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* Espacio al final de la página para que la barra no tape el último contenido */
-body.has-trip-summary-bar {
-  padding-bottom: 76px;
-}
-
-/* Fila de viaje en anchos medianos: dos líneas de datos y las acciones a la derecha */
-@container (max-width: 959px) {
-  .passenger-trip-row__main {
-    grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1fr) 210px;
-    grid-template-areas:
-      'schedule route company actions'
-      'schedule seats fares actions';
-    align-items: start;
-    row-gap: 12px;
-  }
-
-  .passenger-trip-row__actions {
-    align-self: center;
-  }
-}
-
-/* Fila de viaje en anchos angostos (por ejemplo, junto al resumen en el panel con menú
-   lateral): tres columnas de datos y las acciones en una línea propia debajo */
-@container (max-width: 799px) {
-  .passenger-trip-row__main {
-    grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'schedule route company'
-      'schedule seats fares'
-      'actions actions actions';
-  }
-
-  .passenger-trip-row__actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding-top: 10px;
-    border-top: 1px dashed #e6e3dd;
-  }
-
-  .passenger-trip-row__actions .passenger-trip-row__button {
-    flex: 1 1 160px;
-    width: auto;
-  }
-}
-
-/* Fila de viaje en celular: hora y precio arriba, luego ruta, cooperativa, asientos y botones */
-@container (max-width: 599px) {
-  .passenger-trip-row__main {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'schedule fares'
-      'route route'
-      'company seats'
-      'actions actions';
-    gap: 12px;
-    padding: 14px 16px;
-  }
-
-  .passenger-trip-row__fares {
-    align-items: flex-end;
-    text-align: right;
-  }
-
-  .passenger-trip-row__fare-tags {
-    justify-content: flex-end;
-  }
-
-  .passenger-trip-row__route {
-    padding-top: 10px;
-    border-top: 1px dashed #e6e3dd;
-  }
-
-  .passenger-trip-row__actions {
-    padding-top: 4px;
-  }
-}
-
-@media (max-width: 640px) {
-  .passenger-dashboard__routes-header {
-    flex-direction: column;
-  }
-  .passenger-dashboard__city-filters {
-    width: 100%;
-    grid-template-columns: 1fr;
-  }
-  .passenger-dashboard__location-fields {
-    grid-template-columns: 1fr;
-  }
-  .passenger-dashboard__filter-field {
-    flex: 1;
-  }
-  /* El calendario ocupa todo el ancho y deja botones cómodos para el dedo */
-  .passenger-dashboard__date-picker {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .passenger-dashboard__date-controls {
-    width: 100%;
-  }
-  .passenger-dashboard__date-input {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    box-sizing: border-box;
-    font-size: 1rem;
-  }
-  .passenger-dashboard__date-step {
-    flex: 0 0 44px;
-    height: 44px;
   }
 }
