@@ -94,14 +94,27 @@ export interface OnboardSeat {
   seatId: number;
   seatNumber: number;
   seatType: string;
+  floor: number;
+  row: number;
+  column: number;
   isFree: boolean;
   suggestedPrice: string | null;
+}
+
+export interface OnboardBusTemplate {
+  id: number;
+  name: string;
+  floors: number;
+  hasBathroom: boolean;
+  rows: number;
+  columns: number;
 }
 
 export interface OnboardSaleOptions {
   stops: OnboardStop[];
   originCityId: number;
   destinationCityId: number;
+  template: OnboardBusTemplate;
   seats: OnboardSeat[];
 }
 

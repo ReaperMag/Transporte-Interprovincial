@@ -237,6 +237,10 @@ def init_db() -> None:
                     "REFERENCES staff(id) ON DELETE SET NULL"
                 )
             )
+        if "current_stop_index" not in trip_columns:
+            connection.execute(
+                text("ALTER TABLE trips ADD COLUMN current_stop_index INTEGER NOT NULL DEFAULT 0")
+            )
     ticket_columns = {column["name"] for column in inspect(engine).get_columns("tickets")}
     if "rejection_reason" not in ticket_columns:
         with engine.begin() as connection:
