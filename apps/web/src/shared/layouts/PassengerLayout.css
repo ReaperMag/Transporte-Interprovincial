@@ -1,16 +1,120 @@
-.passenger-layout { min-height: 100dvh; display: flex; background: #f5f4f0; color: #14212b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-.passenger-layout__sidebar { display: flex; width: 248px; flex: 0 0 248px; flex-direction: column; box-sizing: border-box; padding: 28px 18px 20px; background: #14212b; color: #f5f4f0; }
-.passenger-layout__brand { display: flex; align-items: center; gap: 11px; margin: 0 12px 38px; color: inherit; text-decoration: none; }
-.passenger-layout__brand span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #d99a1e; font-size: 1rem; }
-.passenger-layout__brand strong, .passenger-layout__brand small { display: block; }
-.passenger-layout__brand strong { font-size: .8rem; letter-spacing: .08em; }
-.passenger-layout__brand small { margin-top: 4px; color: #aeb9bd; font-size: .68rem; }
-.passenger-layout__nav { display: grid; gap: 5px; }
-.passenger-layout__nav a { padding: 11px 12px; border-radius: 10px; color: #c7d0d2; font-size: .8rem; text-decoration: none; }
-.passenger-layout__nav a:hover, .passenger-layout__nav a.active { background: #0e5a6b; color: #fff; font-weight: 700; }
-.passenger-layout__footer { margin-top: auto; }
-.passenger-layout__footer button { width: 100%; padding: 9px 12px; border: 1px solid #61727a; border-radius: 999px; background: transparent; color: #fff; cursor: pointer; font: inherit; font-size: .72rem; }
-.passenger-layout__footer button:hover { border-color: #d99a1e; color: #f0c76b; }
-.passenger-layout__footer p { color: #f0b8b2; font-size: .72rem; }
-.passenger-layout__content { min-width: 0; flex: 1; padding: 42px clamp(20px, 5vw, 64px); }
-@media (max-width: 750px) { .passenger-layout { display: block; } .passenger-layout__sidebar { width: auto; padding: 16px; } .passenger-layout__brand { margin-bottom: 18px; } .passenger-layout__nav { grid-template-columns: repeat(3, 1fr); } .passenger-layout__content { padding: 24px 18px; } }
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+body:has(.passenger-layout) {
+  margin: 0;
+}
+
+.passenger-layout {
+  --coop-primary: #0e5a6b;
+  --coop-on-primary: #ffffff;
+  --coop-secondary: #14212b;
+  --coop-on-secondary: #ffffff;
+  --coop-brand-icon: #d99a1e;
+  --coop-brand-icon-text: #14212b;
+  min-height: 100dvh;
+  display: flex;
+  background: #f5f4f0;
+  color: #14212b;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.passenger-layout__main {
+  min-width: 0;
+  flex: 1;
+}
+
+.passenger-layout__header {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 38px;
+  border-bottom: 1px solid #dcd9d2;
+  background: #f5f4f0;
+}
+
+.passenger-layout__breadcrumb {
+  display: flex;
+  gap: 10px;
+  color: #5b6670;
+  font-size: 0.78rem;
+}
+
+.passenger-layout__breadcrumb b {
+  color: #aeb4b6;
+  font-weight: 400;
+}
+
+.passenger-layout__breadcrumb strong {
+  color: #14212b;
+}
+
+.passenger-layout__account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  color: #5b6670;
+  font-size: 0.78rem;
+}
+
+.passenger-layout__account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passenger-layout__account button {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid #b8c2c3;
+  border-radius: 999px;
+  background: transparent;
+  color: #14212b;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.passenger-layout__account button:hover {
+  border-color: var(--coop-primary);
+  color: var(--coop-primary);
+}
+
+.passenger-layout__error {
+  margin: 0;
+  padding: 10px 38px;
+  background: #f7e3e0;
+  color: #b3362b;
+  font-size: 0.78rem;
+}
+
+.passenger-layout__content {
+  min-width: 0;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 38px 48px;
+}
+
+@media (max-width: 760px) {
+  .passenger-layout {
+    display: block;
+  }
+
+  .passenger-layout__header {
+    padding: 14px 18px;
+  }
+
+  .passenger-layout__account span {
+    display: none;
+  }
+
+  .passenger-layout__error {
+    padding: 10px 18px;
+  }
+
+  .passenger-layout__content {
+    padding: 20px 18px 36px;
+  }
+}

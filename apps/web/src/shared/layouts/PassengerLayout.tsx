@@ -1,10 +1,32 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/context/useAuth';
+import {
+  InstitutionalSidebar,
+  type SidebarSection,
+} from '../../features/cooperatives/components/InstitutionalSidebar';
 import './PassengerLayout.css';
 
+const sections: readonly SidebarSection[] = [
+  { to: '/pasajero', label: 'Buscar viajes', icon: 'route', end: true },
+  { to: '/pasajero/reservas', label: 'Mis reservas', icon: 'receipt' },
+  { to: '/pasajero/boletos', label: 'Mis boletos', icon: 'ticket', end: true },
+  { to: '/pasajero/perfil', label: 'Mi perfil', icon: 'profile', end: true },
+];
+
+// Nombre de la página actual para la miga de pan de la barra superior.
+function currentPageTitle(pathname: string): string {
+  if (pathname.startsWith('/pasajero/reservas/')) return 'Pago de la reserva';
+  if (pathname.startsWith('/pasajero/reservas')) return 'Mis reservas';
+  if (pathname.startsWith('/pasajero/boletos')) return 'Mis boletos';
+  if (pathname.startsWith('/pasajero/perfil')) return 'Mi perfil';
+  if (pathname.endsWith('/asientos')) return 'Selección de asientos';
+  return 'Buscar viajes';
+}
+
 export function PassengerLayout() {
-  const { logout } = useAuth();
+  const { account, logout } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
@@ -21,44 +43,43 @@ export function PassengerLayout() {
 
   return (
     <div className="passenger-layout">
-      <aside className="passenger-layout__sidebar">
-        <Link className="passenger-layout__brand" to="/pasajero">
-          <span>🚌</span>
-          <div>
-            <strong>Transporte</strong>
-            <small>Panel del pasajero</small>
+      <InstitutionalSidebar
+        cooperativeName="TRANSPORTE"
+        brandLabel="Transporte Interprovincial"
+        panelLabel="Panel del pasajero"
+        navigationLabel="Navegación del pasajero"
+        sections={sections}
+        accountEmail={account?.email}
+        accountRole="Pasajero"
+        fallbackInitials="PA"
+      />
+
+      <div className="passenger-layout__main">
+        <header className="passenger-layout__header">
+          <div className="passenger-layout__breadcrumb">
+            <span>Mis viajes</span>
+            <b aria-hidden="true">/</b>
+            <strong>{currentPageTitle(location.pathname)}</strong>
           </div>
-        </Link>
 
-        <nav className="passenger-layout__nav" aria-label="Navegación del pasajero">
-          <NavLink to="/pasajero" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Buscar viajes
-          </NavLink>
+          <div className="passenger-layout__account">
+            {account?.email && <span>{account.email}</span>}
+            <button type="button" onClick={() => void handleLogout()}>
+              Cerrar sesión
+            </button>
+          </div>
+        </header>
 
-          <NavLink to="/pasajero/reservas" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Mis reservas
-          </NavLink>
+        {error && (
+          <p className="passenger-layout__error" role="alert">
+            {error}
+          </p>
+        )}
 
-          <NavLink to="/pasajero/boletos" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Mis boletos
-          </NavLink>
-
-          <NavLink to="/pasajero/perfil" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Mi perfil
-          </NavLink>
-        </nav>
-
-        <div className="passenger-layout__footer">
-          {error && <p role="alert">{error}</p>}
-          <button type="button" onClick={() => void handleLogout()}>
-            Cerrar sesión
-          </button>
-        </div>
-      </aside>
-
-      <main className="passenger-layout__content">
-        <Outlet />
-      </main>
+        <main className="passenger-layout__content">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
