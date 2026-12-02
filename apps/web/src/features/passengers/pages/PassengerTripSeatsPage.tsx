@@ -5,6 +5,7 @@ import '../../buses/components/TransportTheme.css';
 import type { BusTemplate } from '../../buses/types/busTemplate.types';
 import { getPassengerProfile, type PassengerProfile } from '../services/passenger.service';
 import { getTripSeats, type TripSeatsResponse } from '../services/trip-seats.service';
+import { ReservationPriceBreakdown } from '../components/ReservationPriceBreakdown';
 import './PassengerTripSeatsPage.css';
 import {
   createPassengerReservation,
@@ -693,15 +694,7 @@ export function PassengerTripSeatsPage() {
 
           <h3>Asientos reservados</h3>
 
-          <ul>
-            {reservation.seats.map((seat) => (
-              <li key={seat.seatId}>
-                Asiento {seat.seatNumber} — {seat.passengerName} — {formatMoney(seat.price)}
-              </li>
-            ))}
-          </ul>
-
-          <h3>Total: {formatMoney(reservation.total)}</h3>
+          <ReservationPriceBreakdown seats={reservation.seats} total={reservation.total} />
 
           <Link to="/pasajero">Volver a las rutas</Link>
         </div>
