@@ -421,6 +421,30 @@ def test_office_user_searches_only_cooperative_trips_and_sells_ticket(scenario):
     assert tickets.json()[0]["passengerIdNumber"] == "1711111110"
 
 
+def test_passenger_reservation_must_match_requested_seat_type_quantities(scenario):
+    client, _, data = scenario
+    login(client, "ana@example.com")
+
+    payload = reservation_payload(
+        data,
+        "quito",
+        "loja",
+        [(1, passenger()), (3, passenger("1722222229", "Pedro", "Perez"))],
+    )
+    payload["seatSelections"] = [
+        {"seatType": "vip", "quantity": 2},
+    ]
+    mismatch = client.post("/api/v1/reservations", json=payload, headers=ORIGIN)
+    assert mismatch.status_code == 409
+
+    payload["seatSelections"] = [
+        {"seatType": "vip", "quantity": 1},
+        {"seatType": "normal", "quantity": 1},
+    ]
+    match = client.post("/api/v1/reservations", json=payload, headers=ORIGIN)
+    assert match.status_code == 201, match.text
+
+
 def test_passenger_reserves_seats_with_fare_and_time_limit(scenario):
     client, _, data = scenario
     login(client, "ana@example.com")

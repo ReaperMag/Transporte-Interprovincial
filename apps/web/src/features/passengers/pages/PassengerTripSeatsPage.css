@@ -146,6 +146,63 @@
   align-items: center;
   gap: 0.5rem;
 }
+.passenger-trip-seats__ticket-summary {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid #d5e5e8;
+  border-radius: 0.75rem;
+  background: #f8fbfb;
+}
+.passenger-trip-seats__ticket-summary h3 {
+  margin: 0 0 0.75rem;
+  color: #0e5a6b;
+}
+.passenger-trip-seats__ticket-summary ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passenger-trip-seats__ticket-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #dde8ea;
+}
+.passenger-trip-seats__ticket-summary li > div {
+  display: grid;
+  gap: 0.2rem;
+  text-align: right;
+}
+.passenger-trip-seats__ticket-summary li > div:first-child {
+  text-align: left;
+}
+.passenger-trip-seats__ticket-summary li span,
+.passenger-trip-seats__ticket-summary li small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+.passenger-trip-seats__ticket-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.85rem;
+  color: #14212b;
+  font-size: 1rem;
+}
+.passenger-trip-seats__ticket-total strong {
+  color: #0e5a6b;
+  font-size: 1.35rem;
+}
+.passenger-trip-seats__ticket-summary > p {
+  margin: 0.65rem 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
+}
 
 .passenger-trip-seats__payment-overlay {
   position: fixed;
