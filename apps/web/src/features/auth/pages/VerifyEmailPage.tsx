@@ -91,7 +91,6 @@ export function VerifyEmailPage() {
       title="Verifica tu correo"
       description="Ingresa el código de 6 dígitos que enviamos a tu correo para activar tu cuenta."
       kicker="Cuenta de pasajero"
-      heading="Un último paso para empezar a viajar."
     >
       {successMessage ? (
         <div className="login-form">

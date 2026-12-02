@@ -1,0 +1,38 @@
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+}
+
+.brand-mark__logo {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 18%);
+}
+
+.brand-mark__logo img {
+  display: block;
+  width: auto;
+  height: 36px;
+}
+
+.brand-mark__name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.brand-mark__name small {
+  display: block;
+  margin-top: 3px;
+  color: #b7c8c9;
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}

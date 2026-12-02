@@ -159,3 +159,36 @@ def test_development_mode_logs_the_email_and_leaves_email_sent_at_empty(payments
     assert "Tu pago fue aprobado y tu compra está confirmada." in caplog.text
     sent = notifications_by_event(engine)
     assert sent[NotificationEvent.PAYMENT_APPROVED].email_sent_at is None
+
+
+def ticket_email_text(fake_smtp) -> str:
+    ticket_email = fake_smtp.sent_to(PASSENGER_EMAIL)[3]
+    assert ticket_email["Subject"].startswith("Boletos confirmados")
+    return fake_smtp.text(ticket_email)
+
+
+def test_ticket_email_includes_the_google_wallet_link(payments, fake_smtp, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "google_wallet_issuer_id", "3388000000000000000")
+    monkeypatch.setattr(settings, "google_wallet_private_key_path", "llave.json")
+    monkeypatch.setattr(settings, "public_app_url", "https://transporte.example.com")
+    client, _, data = payments
+
+    approve_online_purchase(client, data)
+
+    assert (
+        "Guardar en Google Wallet: https://transporte.example.com/api/v1/tickets/wallet/google/"
+        in ticket_email_text(fake_smtp)
+    )
+
+
+def test_ticket_email_has_no_wallet_link_without_configuration(payments, fake_smtp, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "google_wallet_issuer_id", None)
+    client, _, data = payments
+
+    approve_online_purchase(client, data)
+
+    assert "Google Wallet" not in ticket_email_text(fake_smtp)

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 from pydantic import EmailStr, Field, SecretStr
@@ -21,6 +22,12 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./transporte.db"
     database_echo: bool = False
+    advertising_daily_rate: Decimal = Field(
+        default=Decimal("2.00"),
+        gt=0,
+        max_digits=10,
+        decimal_places=2,
+    )
     admin_email: EmailStr | None = None
     admin_password: SecretStr | None = None
 
@@ -39,6 +46,14 @@ class Settings(BaseSettings):
 
     # Origen permitido para solicitudes autenticadas en desarrollo
     frontend_origin: str = "http://localhost:5173"
+    # Dirección pública del sistema para los enlaces que van en los correos.
+    # Si no se configura se usa frontend_origin.
+    public_app_url: str | None = None
+
+    # Servicio de rutas (formato OSRM) para trazar el recorrido de un viaje por carretera.
+    # Déjalo vacío para desactivarlo: el mapa usará líneas rectas entre las paradas.
+    road_routing_url: str | None = "https://router.project-osrm.org"
+    road_routing_timeout_seconds: float = Field(default=5, gt=0)
 
     # Archivos subidos (comprobantes y documentos). La carpeta es relativa a apps/api.
     uploads_dir: str = "uploads"

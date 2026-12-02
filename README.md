@@ -14,7 +14,7 @@
   [![GitHub issues](https://img.shields.io/github/issues/ReaperMag/Transporte-Interprovincial?style=for-the-badge)](https://github.com/ReaperMag/Transporte-Interprovincial/issues)
   [![GitHub stars](https://img.shields.io/github/stars/ReaperMag/Transporte-Interprovincial?style=for-the-badge)](https://github.com/ReaperMag/Transporte-Interprovincial/stargazers)
   ![Estado del proyecto](https://img.shields.io/badge/Estado-En%20desarrollo-orange?style=for-the-badge)
-  [![Versión](https://img.shields.io/badge/Versi%C3%B3n-1.1.0-beta.1-purple?style=for-the-badge)](CHANGELOG.md)
+  [![Versión](https://img.shields.io/badge/Versi%C3%B3n-1.2.0-purple?style=for-the-badge)](CHANGELOG.md)
   ![Plataforma](https://img.shields.io/badge/Plataforma-Web-blue?style=for-the-badge)
   ![País](https://img.shields.io/badge/Pa%C3%ADs-Ecuador-yellow?style=for-the-badge)
   ![Licencia: GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue?style=for-the-badge)
@@ -128,7 +128,7 @@ Este rol comprende al personal asignado al bus, como el conductor o controlador,
 
 El pasajero podrá consultar las opciones de viaje y gestionar sus compras desde la aplicación.
 
-- 🔎 Buscar viajes por ciudad de origen, destino y fecha.
+- 🔎 Buscar viajes por ciudad de origen, destino y fecha, incluso sin cuenta, desde la página principal.
 - 🏢 Consultar y filtrar opciones por cooperativa.
 - 💺 Filtrar por tipo de asiento, como normal o VIP, y por modalidad de recorrido.
 - 🚌 Revisar la información disponible del bus y del recorrido.
@@ -146,6 +146,7 @@ El frontend del pasajero incorpora las siguientes funcionalidades:
 - **Búsqueda de viajes:** consulta de ciudades, selección de origen, destino y fecha, y visualización de resultados disponibles.
 - **Selección de asientos:** consulta de disponibilidad por viaje, selección de asientos y registro de los datos de los pasajeros.
 - **Reservas:** creación, consulta del historial y cancelación según el estado de la reserva.
+- **Desglose del precio:** en la confirmación de la reserva, en «Mis reservas» y en la página de pago, cada asiento muestra la tarifa base, el descuento con la categoría del pasajero y su porcentaje, y el precio final; los asientos sin descuento muestran solo su precio. Al final se muestran el subtotal, el ahorro por descuentos y el total. Todos los valores vienen de la API, que es la que calcula los descuentos.
 - **Pagos:** consulta de información bancaria, registro de comprobantes de depósito o transferencia y carga de documentos para categorías con descuento.
 - **Seguimiento de pagos:** consulta de estados, historial y motivos de rechazo cuando corresponda.
 - **Boletos:** consulta de boletos emitidos, información del viaje, estado de vigencia y visualización del código QR.
@@ -167,11 +168,29 @@ Buscar viaje → Seleccionar asientos → Crear reserva → Registrar comprobant
 | `/pasajero/reservas/:reservationId/pago` | Registro y consulta de pagos |
 | `/pasajero/boletos` | Consulta de boletos y códigos QR |
 
+**Búsqueda sin cuenta desde la página principal:**
+
+Un visitante no registrado puede buscar viajes directamente en la página principal (`/`), debajo de la presentación del sistema, sin abrir otra pestaña ni iniciar sesión:
+
+1. Elige el origen y el destino (provincia, cantón y localidad) y la fecha del viaje en el calendario. Se puede elegir cualquier día entre hoy y los próximos 90 días; los botones ‹ › avanzan de un día en un día.
+2. Los resultados de esa fecha aparecen en la misma página. Cada viaje es una fila horizontal de ancho completo con, de izquierda a derecha: la hora de salida y la llegada aproximada (≈, calculada con la duración de la ruta), la ruta y su estado, la cooperativa y el bus, los asientos libres, el precio «Desde» con las tarifas por tipo de asiento y los botones. En tablet y celular la fila se reorganiza sin desplazamiento horizontal. Si ese día no hay viajes publicados, se muestra un aviso para probar otra fecha.
+3. Al elegir un viaje («Elegir este viaje» o un clic en la fila), la fila se resalta y a la derecha aparece el **resumen**: detalles del viaje, el tipo de asiento con su precio, la cantidad de boletos (hasta los asientos libres, con un máximo de 10) y el **total estimado** para pasajeros regulares. Los descuentos de ley se aplican al registrar a los pasajeros, y el total final se confirma al crear la reserva. «Continuar con la reserva» sigue las mismas reglas que «Reservar». En tablet y celular, el resumen va debajo de la lista y una barra inferior muestra el total con el botón «Ver resumen».
+4. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
+5. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
+
+| Ruta pública | Funcionalidad |
+|---|---|
+| `/` | Presentación y buscador de viajes (sección `#buscar`) |
+| `/viajes` | Ruta anterior de búsqueda; redirige a `/#buscar` |
+| `/viajes/:tripId/asientos` | Vista previa de asientos y tarifas sin iniciar sesión |
+
+La búsqueda pública usa `GET /api/v1/trips/public/cities` y `GET /api/v1/trips/public/search?travel_date=AAAA-MM-DD`, que no requieren autenticación. El pasajero registrado usa el mismo calendario en su panel (`/pasajero`). Los detalles del parámetro de fecha están en la sección «Búsqueda de viajes» de `apps/api/README.md`.
+
 **Verificaciones realizadas:** TypeScript, ESLint, compilación de producción y pruebas manuales de navegación en Inicio, Buscar viajes, Mis reservas, Mis boletos y Mi perfil.
 
 **Pruebas pendientes:** validar el flujo completo de compra con viajes reales, aprobación de comprobantes y emisión de boletos.
 
-**Google Wallet y Apple Wallet:** el pasajero puede agregar sus boletos a Google Wallet o Apple Wallet desde «Mis boletos». La integración es opcional y requiere configurar las credenciales indicadas en `apps/api/.env.example`.
+**Google Wallet y Apple Wallet:** el pasajero puede agregar sus boletos a Google Wallet o Apple Wallet desde «Mis boletos», y a Google Wallet también desde el botón del correo de la compra. La integración es opcional y requiere configurar las credenciales indicadas en `apps/api/.env.example`; la guía de Google Wallet está en la sección Boletos de `apps/api/README.md`. Apple Wallet requiere una membresía pagada de Apple Developer.
 
 ## ✨ Funcionalidades principales
 
@@ -279,7 +298,7 @@ Para probar el flujo completo del pasajero se requieren cooperativas, buses, rut
 
 🚧 **En desarrollo académico.**
 
-🏷️ **Versión actual:** `1.1.0-beta.1`. Algunas funcionalidades aún no están implementadas o usan datos de demostración.
+🏷️ **Versión actual:** `1.2.0`. Algunas funcionalidades aún no están implementadas o usan datos de demostración.
 
 📝 Consulta el [registro de cambios (CHANGELOG)](CHANGELOG.md) para ver las novedades de cada versión, los problemas conocidos y las notas para el equipo.
 

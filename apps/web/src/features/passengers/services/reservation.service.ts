@@ -21,6 +21,7 @@ export interface ReservationCreate {
   destinationCityId: number;
   paymentMethod?: 'deposit' | 'transfer';
   seats: ReservationSeatInput[];
+  seatSelections?: { seatType: 'normal' | 'vip'; quantity: number }[];
 }
 
 export interface ReservationSeatRead {
@@ -41,7 +42,9 @@ export interface ReservationRead {
   tripId: number;
   status: string;
   originCityId: number;
+  originCityName: string;
   destinationCityId: number;
+  destinationCityName: string;
   departureAt: string;
   expiresAt: string | null;
   total: string | number;

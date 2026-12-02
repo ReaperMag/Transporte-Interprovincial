@@ -4,6 +4,7 @@ from app.core.validators import (
     validate_cedula,
     validate_digits,
     validate_email_domain,
+    validate_password,
     validate_person_name,
     validate_phone,
     validate_place_name,
@@ -60,7 +61,19 @@ def test_valid_phones(value):
     assert validate_phone(value) == value
 
 
-@pytest.mark.parametrize("value", ["099123456a", "teléfono", "12345", "(02) 234-5678", "+59399123456789012"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "099123456a",
+        "teléfono",
+        "12345",
+        "(02) 234-5678",
+        "+59399123456789012",
+        "0999",  # celular incompleto
+        "1234567",  # sin código de provincia
+        "0891234567",  # no empieza con 09
+    ],
+)
 def test_invalid_phones(value):
     with pytest.raises(ValueError):
         validate_phone(value)
@@ -105,3 +118,22 @@ def test_digits_only_fields():
     assert validate_digits("025") == "025"
     with pytest.raises(ValueError):
         validate_digits("25A")
+
+
+@pytest.mark.parametrize("value", ["ClaveSegura123!", "Clave_1234", "Ñandú2026#"])
+def test_valid_passwords(value):
+    assert validate_password(value) == value
+
+
+@pytest.mark.parametrize(
+    ("value", "missing"),
+    [
+        ("clave123!", "una mayúscula"),
+        ("CLAVE123!", "una minúscula"),
+        ("ClaveSegura!", "un número"),
+        ("ClaveSegura123", "un símbolo"),
+    ],
+)
+def test_passwords_missing_a_requirement(value, missing):
+    with pytest.raises(ValueError, match=missing):
+        validate_password(value)

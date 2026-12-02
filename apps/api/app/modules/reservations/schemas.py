@@ -21,6 +21,17 @@ class SeatAvailability(BaseModel):
     isAvailable: bool
 
 
+class PublicTripFare(BaseModel):
+    seatType: SeatType
+    price: Decimal
+
+
+class TripRouteStop(BaseModel):
+    cityId: int
+    cityName: str
+    distanceFromOriginKm: Decimal | None = None
+
+
 class TripSeatsResponse(BaseModel):
     tripId: int
     originCityId: int
@@ -32,6 +43,13 @@ class TripSeatsResponse(BaseModel):
     columns: int
 
     seats: list[SeatAvailability]
+    fares: list[PublicTripFare] = Field(default_factory=list)
+    routeStops: list[TripRouteStop] = Field(default_factory=list)
+    totalDistanceKm: Decimal | None = None
+
+
+class PublicTripSeatsResponse(TripSeatsResponse):
+    pass
 
 
 class ReservationPassengerInput(BaseModel):
@@ -59,12 +77,18 @@ class ReservationSeatInput(BaseModel):
     passenger: ReservationPassengerInput
 
 
+class ReservationSeatSelection(BaseModel):
+    seatType: SeatType
+    quantity: int = Field(ge=1, le=10)
+
+
 class ReservationCreate(BaseModel):
     tripId: int = Field(gt=0)
     originCityId: int = Field(gt=0)
     destinationCityId: int = Field(gt=0)
     paymentMethod: Literal["deposit", "transfer"] | None = None
     seats: list[ReservationSeatInput] = Field(min_length=1, max_length=10)
+    seatSelections: list[ReservationSeatSelection] | None = None
 
     @model_validator(mode="after")
     def validate_seats(self) -> "ReservationCreate":
@@ -78,6 +102,16 @@ class ReservationCreate(BaseModel):
         id_numbers = [seat.passenger.idNumber.upper() for seat in self.seats]
         if len(id_numbers) != len(set(id_numbers)):
             raise ValueError("Un pasajero no puede ocupar dos asientos en la misma reserva.")
+
+        if self.seatSelections is not None:
+            selection_types = [selection.seatType for selection in self.seatSelections]
+            if len(selection_types) != len(set(selection_types)):
+                raise ValueError("No se puede repetir el tipo de asiento en la selección.")
+            requested_total = sum(selection.quantity for selection in self.seatSelections)
+            if requested_total != len(seat_ids):
+                raise ValueError(
+                    "La cantidad de asientos seleccionados no coincide con la cantidad solicitada."
+                )
 
         return self
 
@@ -105,7 +139,9 @@ class ReservationRead(BaseModel):
     channel: SaleChannel
 
     originCityId: int
+    originCityName: str
     destinationCityId: int
+    destinationCityName: str
     departureAt: datetime
 
     expiresAt: datetime | None

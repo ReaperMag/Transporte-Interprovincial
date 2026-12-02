@@ -31,8 +31,105 @@
 }
 
 .passenger-trip-seats__swatch--unavailable {
-  border-color: #d1d5db;
-  background: #e5e7eb;
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 4px, #cbd0d8 4px 8px);
+}
+
+.passenger-trip-seats__swatch--blocked {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.passenger-trip-seats__login {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.passenger-trip-seats__account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.passenger-trip-seats__signup {
+  border: 1px solid #0e5a6b;
+  color: #0e5a6b;
+}
+
+.passenger-trip-seats__profile-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.passenger-trip-seats__use-profile {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #0e5a6b;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0e5a6b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-trip-seats__use-profile:hover:not(:disabled) {
+  background: #eef5f6;
+}
+
+.passenger-trip-seats__use-profile:disabled {
+  border-color: #c5cdd1;
+  color: #7d8790;
+  cursor: not-allowed;
+}
+
+.passenger-trip-seats__profile-hint {
+  font-size: 0.8rem;
+  color: #5c6770;
+}
+
+.public-seat-preview .passenger-trip-seats__swatch {
+  border-color: #bfdbfe;
+  background: #dbeafe;
+}
+
+.public-seat-preview .passenger-trip-seats__swatch--vip {
+  border-color: #d6b56d;
+  background: #fef3c7;
+}
+
+.public-seat-preview .passenger-trip-seats__swatch--unavailable {
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 4px, #cbd0d8 4px 8px);
+}
+
+.public-seat-preview .bus-seat-map__seat {
+  border-color: #bfdbfe;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.public-seat-preview .bus-seat-map__seat--vip {
+  border-color: #d6b56d;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.public-seat-preview .bus-seat-map__seat--unavailable {
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 6px, #cbd0d8 6px 12px);
+  color: #374151;
+}
+
+.public-seat-preview .bus-seat-map__seat--unavailable.bus-seat-map__seat--vip {
+  border-color: #a16207;
+  background: repeating-linear-gradient(135deg, #fef3c7 0 6px, #ecd9a0 6px 12px);
+  color: #78350f;
 }
 
 .passenger-trip-seats__payment-method {
@@ -48,6 +145,93 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+.passenger-trip-seats__segment-selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 1rem 0;
+  padding: 12px;
+  border: 1px solid #d5e5e8;
+  border-radius: 10px;
+  background: #f8fbfb;
+}
+.passenger-trip-seats__segment-selectors label {
+  display: grid;
+  gap: 6px;
+  color: #52616a;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.passenger-trip-seats__segment-selectors select {
+  min-height: 40px;
+  border: 1px solid #cbd8da;
+  border-radius: 8px;
+  background: #fff;
+  color: #14212b;
+  font: inherit;
+}
+@media (max-width: 560px) {
+  .passenger-trip-seats__segment-selectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.passenger-trip-seats__ticket-summary {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid #d5e5e8;
+  border-radius: 0.75rem;
+  background: #f8fbfb;
+}
+.passenger-trip-seats__ticket-summary h3 {
+  margin: 0 0 0.75rem;
+  color: #0e5a6b;
+}
+.passenger-trip-seats__ticket-summary ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passenger-trip-seats__ticket-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #dde8ea;
+}
+.passenger-trip-seats__ticket-summary li > div {
+  display: grid;
+  gap: 0.2rem;
+  text-align: right;
+}
+.passenger-trip-seats__ticket-summary li > div:first-child {
+  text-align: left;
+}
+.passenger-trip-seats__ticket-summary li span,
+.passenger-trip-seats__ticket-summary li small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+.passenger-trip-seats__ticket-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.85rem;
+  color: #14212b;
+  font-size: 1rem;
+}
+.passenger-trip-seats__ticket-total strong {
+  color: #0e5a6b;
+  font-size: 1.35rem;
+}
+.passenger-trip-seats__ticket-summary > p {
+  margin: 0.65rem 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
 }
 
 .passenger-trip-seats__payment-overlay {

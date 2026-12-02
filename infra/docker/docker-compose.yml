@@ -1,0 +1,43 @@
+# Ejecuta el backend y el frontend de Transporte Interprovincial con Docker.
+# Uso, desde la raíz del repositorio:
+#   docker compose -f infra/docker/docker-compose.yml up --build
+name: transporte-interprovincial
+
+services:
+  api:
+    build:
+      context: ../../apps/api
+      args:
+        APP_VERSION: ${APP_VERSION:-1.2.0}
+    image: transporte-interprovincial-api:${APP_VERSION:-1.2.0}
+    env_file:
+      - path: ../../apps/api/.env
+        required: false
+    environment:
+      DATABASE_URL: sqlite:////app/data/transporte.db
+      UPLOADS_DIR: /app/uploads
+      FRONTEND_ORIGIN: http://localhost:8080
+      PUBLIC_APP_URL: http://localhost:8080
+    volumes:
+      - api-data:/app/data
+      - api-uploads:/app/uploads
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-1.2.0}
+    image: transporte-interprovincial-web:${APP_VERSION:-1.2.0}
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  api-data:
+  api-uploads:

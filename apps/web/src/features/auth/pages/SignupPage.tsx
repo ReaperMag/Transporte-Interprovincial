@@ -6,7 +6,10 @@ import { registerPassenger, SignupApiError } from '../services/signup.service';
 import type { SignupFormValues } from '../types/signup.types';
 import type { VerifyEmailLocationState } from './VerifyEmailPage';
 
+import './LoginPage.css';
 import './SignupPage.css';
+import { AuthScene } from '../components/AuthScene';
+import { BrandMark } from '../../../shared/components/BrandMark';
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -41,21 +44,21 @@ export function SignupPage() {
   }
 
   return (
-    <main className="signup-page">
-      <aside className="signup-page__intro" aria-hidden="true">
-        <p className="signup-page__brand">TRANSPORTE INTERPROVINCIAL</p>
-        <p className="signup-page__intro-kicker">Cuenta de pasajero</p>
-        <h2>Tu próximo viaje empieza aquí.</h2>
-        <p>Reserva asientos, paga en línea y consulta tus boletos cuando quieras.</p>
-      </aside>
-      <section className="signup-page__card" aria-labelledby="signup-page-title">
-        <header className="signup-page__header">
-          <h1 id="signup-page-title" className="signup-page__title">
+    <main className="login-page">
+      <AuthScene />
+      <section
+        className="login-page__card login-page__card--wide"
+        aria-labelledby="signup-page-title"
+      >
+        <BrandMark className="login-page__brand" />
+        <header className="login-page__header">
+          <p className="login-page__kicker">Cuenta de pasajero</p>
+          <h1 id="signup-page-title" className="login-page__title">
             Crear cuenta
           </h1>
 
-          <p className="signup-page__description">
-            Completa tus datos para registrarte en Transporte Interprovincial.
+          <p className="login-page__description">
+            Completa tus datos para registrarte en RutaEcuador.
           </p>
         </header>
 

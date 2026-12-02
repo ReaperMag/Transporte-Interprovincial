@@ -1,6 +1,6 @@
 import type { PassengerCategory } from './reservation.service';
 
-export type TicketValidity = 'valid' | 'used' | 'cancelled' | 'expired';
+export type TicketValidity = 'valid' | 'used' | 'cancelled' | 'expired' | 'rejected';
 
 export interface TicketRead {
   id: number;
@@ -118,27 +118,15 @@ export async function getPassengerGoogleWalletUrl(ticketId: number): Promise<str
 
   return body.url;
 }
-// Obtener el archivo .pkpass firmado para Apple Wallet.
-export async function getPassengerAppleWalletPass(ticketId: number): Promise<Blob> {
-  const response = await fetch(`/api/v1/tickets/${ticketId}/wallet/apple`, {
+// Obtener la imagen PNG del boleto completo para guardarla en el celular.
+export async function getPassengerTicketImage(ticketId: number): Promise<Blob> {
+  const response = await fetch(`/api/v1/tickets/${ticketId}/image`, {
     credentials: 'include',
   });
 
   if (!response.ok) {
-    throw await readTicketError(response, 'No se pudo preparar Apple Wallet.');
+    throw await readTicketError(response, 'No se pudo descargar el boleto.');
   }
 
-  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-
-  if (contentType !== 'application/vnd.apple.pkpass') {
-    throw new TicketRequestError('El servidor no devolvió un pase de Apple Wallet válido.', 502);
-  }
-
-  const pass = await response.blob();
-
-  if (pass.size === 0) {
-    throw new TicketRequestError('El pase de Apple Wallet está vacío.', 502);
-  }
-
-  return pass;
+  return response.blob();
 }

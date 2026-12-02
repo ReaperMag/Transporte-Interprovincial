@@ -11,7 +11,7 @@
 
 .passenger-trip-search__eyebrow {
   margin-bottom: 8px;
-  color: #2563eb;
+  color: #0e5a6b;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -38,8 +38,36 @@
 
 .passenger-trip-search__fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+
+.passenger-trip-search__location-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.passenger-trip-search__location-filter {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #dbe5f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.passenger-trip-search__location-filter legend {
+  padding: 0 6px;
+  color: #0a4250;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.passenger-trip-search__location-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .passenger-trip-search__field {
@@ -64,8 +92,15 @@
 
 .passenger-trip-search__field select:focus,
 .passenger-trip-search__field input:focus {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid #d99a1e;
   outline-offset: 1px;
+}
+
+.passenger-trip-search__field select:disabled,
+.passenger-trip-search__field input:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 .passenger-trip-search__button {
@@ -73,15 +108,20 @@
   padding: 12px 24px;
   border: none;
   border-radius: 9px;
-  background: #2563eb;
+  background: #0e5a6b;
   color: #fff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
+a.passenger-trip-search__button {
+  display: inline-block;
+  text-decoration: none;
+}
+
 .passenger-trip-search__button:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #0a4250;
 }
 
 .passenger-trip-search__button:disabled {
@@ -96,13 +136,13 @@
 }
 
 .passenger-trip-search__button--secondary {
-  border: 1px solid #2563eb;
+  border: 1px solid #0e5a6b;
   background: transparent;
-  color: #2563eb;
+  color: #0e5a6b;
 }
 
 .passenger-trip-search__button--secondary:hover:not(:disabled) {
-  background: #eff6ff;
+  background: #e7f1f3;
 }
 
 .passenger-trip-search__error {
@@ -199,13 +239,18 @@
 .passenger-trip-search__fare {
   padding: 8px 12px;
   border-radius: 8px;
-  background: #eff6ff;
-  color: #1e40af;
+  background: #e7f1f3;
+  color: #0a4250;
   font-size: 13px;
 }
 
 @media (max-width: 760px) {
   .passenger-trip-search__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .passenger-trip-search__location-grid,
+  .passenger-trip-search__location-fields {
     grid-template-columns: 1fr;
   }
 
@@ -232,4 +277,291 @@
   color: #8a5a0b;
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+/* Enlaces sueltos de las páginas del pasajero con la paleta del sistema. */
+.passenger-trip-search a:not([class]) {
+  color: #0e5a6b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.passenger-trip-search a:not([class]):hover {
+  color: #0a4250;
+  text-decoration: underline;
+}
+
+/* Tarjetas con forma de boleto para Mis reservas y Mis boletos. */
+.passenger-stub-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.passenger-stub {
+  --stub-paper: #fbf7ee;
+  --stub-edge: #e6dfd0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  overflow: hidden;
+  border: 1px solid var(--stub-edge);
+  border-radius: 16px;
+  background: var(--stub-paper);
+  box-shadow: 0 10px 26px rgb(20 33 43 / 7%);
+}
+
+.passenger-stub--inactive {
+  --stub-paper: #f3f3f1;
+  --stub-edge: #e1e1dd;
+  opacity: 0.85;
+}
+
+.passenger-stub__body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+}
+
+.passenger-stub__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.passenger-stub__top .passenger-history__channel {
+  margin: 0;
+}
+
+.passenger-stub__kicker {
+  color: #0e5a6b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.passenger-stub__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #14212b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.passenger-stub__route span {
+  color: #d99a1e;
+}
+
+.passenger-stub__date,
+.passenger-stub__note,
+.passenger-stub__code {
+  margin: 0;
+  color: #5b6670;
+  font-size: 0.82rem;
+}
+
+.passenger-stub__date {
+  color: #14212b;
+  font-weight: 600;
+}
+
+.passenger-stub__code {
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.passenger-stub__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px 16px;
+  margin: 4px 0 0;
+}
+
+.passenger-stub__facts dt {
+  color: #5b6670;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.passenger-stub__facts dd {
+  margin: 2px 0 0;
+  color: #14212b;
+  font-size: 0.86rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.passenger-stub__payment {
+  padding: 14px;
+  border: 1px solid #d5e5e8;
+  border-radius: 12px;
+  background: #f5fafb;
+}
+
+.passenger-stub__payment h4 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+
+/* Talón separado con una línea perforada y dos muescas. */
+.passenger-stub__stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 16px;
+  border-left: 2px dashed var(--stub-edge);
+  background: #fff;
+  text-align: center;
+}
+
+.passenger-stub__stub::before,
+.passenger-stub__stub::after {
+  position: absolute;
+  left: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f5f4f0;
+  content: '';
+}
+
+.passenger-stub__stub::before {
+  top: -11px;
+  box-shadow: inset 0 -1px 0 var(--stub-edge);
+}
+
+.passenger-stub__stub::after {
+  bottom: -11px;
+  box-shadow: inset 0 1px 0 var(--stub-edge);
+}
+
+.passenger-stub__status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef0f2;
+  color: #374151;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.passenger-stub__status--confirmed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.passenger-stub__status--pending_payment,
+.passenger-stub__status--payment_review {
+  background: #fdf3e1;
+  color: #8a5a0b;
+}
+
+.passenger-stub__status--cancelled,
+.passenger-stub__status--expired {
+  background: #f7e3e0;
+  color: #b3362b;
+}
+
+.passenger-stub__amount small {
+  display: block;
+  color: #5b6670;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.passenger-stub__amount strong {
+  display: block;
+  color: #0e5a6b;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.7rem;
+}
+
+.passenger-stub__qr {
+  width: 150px;
+  height: 150px;
+  padding: 6px;
+  border: 1px solid #e6dfd0;
+  border-radius: 10px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.passenger-stub__actions {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.passenger-stub__actions--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: auto;
+}
+
+.passenger-stub .passenger-trip-search__button {
+  margin-top: 0;
+  padding: 9px 14px;
+  font-size: 0.8rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.passenger-stub__cancel {
+  padding: 8px 12px;
+  border: 1px solid #b3362b;
+  border-radius: 9px;
+  background: transparent;
+  color: #b3362b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.passenger-stub__cancel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .passenger-stub {
+    grid-template-columns: 1fr;
+  }
+
+  .passenger-stub__stub {
+    border-top: 2px dashed var(--stub-edge);
+    border-left: 0;
+  }
+
+  .passenger-stub__stub::before,
+  .passenger-stub__stub::after {
+    top: -11px;
+    bottom: auto;
+  }
+
+  .passenger-stub__stub::before {
+    left: -11px;
+  }
+
+  .passenger-stub__stub::after {
+    right: -11px;
+    left: auto;
+  }
 }

@@ -14,7 +14,7 @@ const VALID_PROVINCES = new Set([...Array.from({ length: 24 }, (_, index) => ind
 const NAME_PATTERN = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
 const EMAIL_PATTERN =
   /^[^@\s]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
-const PHONE_PATTERN = /^\+?\d{7,15}$/;
+const PHONE_PATTERN = /^(?:0|\+593)(?:9\d{8}|[2-7]\d{7})$/;
 const PLATE_PATTERN = /^[A-Z]{3}-\d{3,4}$/;
 
 /** Deja solo números, hasta el largo indicado. */
@@ -73,7 +73,7 @@ export function cedulaError(value: string): string | null {
     return 'Ingresa la cédula.';
   }
   if (!/^\d{10}$/.test(value)) {
-    return 'La cédula debe tener exactamente 10 números.';
+    return 'La cédula ecuatoriana debe tener exactamente 10 números.';
   }
   return isValidCedula(value) ? null : 'La cédula ecuatoriana no es válida.';
 }
@@ -103,7 +103,7 @@ export function phoneError(value: string, required = false): string | null {
   }
   return PHONE_PATTERN.test(compact)
     ? null
-    : 'El teléfono solo puede tener números, de 7 a 15 dígitos.';
+    : 'Ingresa un celular de 10 dígitos que empiece con 09 o un teléfono fijo de 9 dígitos, por ejemplo 0991234567 o 022345678.';
 }
 
 export function nameError(value: string): string | null {
@@ -160,4 +160,22 @@ export function preventNonNumericKeys(event: KeyboardEvent<HTMLInputElement>): v
   if (NON_NUMERIC_KEYS.has(event.key)) {
     event.preventDefault();
   }
+}
+
+/** Requisitos de una contraseña segura, en el mismo orden en que se muestran. */
+export const PASSWORD_REQUIREMENTS: { label: string; isMet: (value: string) => boolean }[] = [
+  { label: 'Al menos 8 caracteres', isMet: (value) => value.length >= 8 },
+  { label: 'Una letra mayúscula', isMet: (value) => /[A-ZÁÉÍÓÚÑ]/.test(value) },
+  { label: 'Una letra minúscula', isMet: (value) => /[a-záéíóúñ]/.test(value) },
+  { label: 'Un número', isMet: (value) => /\d/.test(value) },
+  { label: 'Un símbolo, como ! # o @', isMet: (value) => /[^\w\s]|_/.test(value) },
+];
+
+export function passwordError(value: string): string | null {
+  if (!value) {
+    return 'Ingresa una contraseña.';
+  }
+  return PASSWORD_REQUIREMENTS.every((requirement) => requirement.isMet(value))
+    ? null
+    : 'La contraseña no cumple todos los requisitos.';
 }

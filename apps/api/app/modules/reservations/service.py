@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.buses.models import Bus, BusTemplate, TemplateSeat
@@ -20,13 +20,17 @@ from app.modules.reservations.schemas import (
     ReservationPassengerInput,
     ReservationRead,
     ReservationSeatRead,
+    PublicTripFare,
+    PublicTripSeatsResponse,
     SeatAvailability,
     TripSeatsResponse,
+    TripRouteStop,
 )
 from app.modules.sales.models import Payment, PaymentMethod, PaymentStatus
-from app.modules.routes.models import Fare, Route, RouteType
-from app.modules.schedules.models import Frequency
-from app.modules.staff.models import Staff
+from app.modules.routes.models import City, Fare, Route, RouteType
+from app.modules.schedules.models import Frequency, RouteSheet, RouteSheetStatus
+from app.modules.accounts.models import Account
+from app.modules.staff.models import Staff, StaffPosition
 from app.modules.tickets.models import SaleChannel, Ticket, TicketStatus
 from app.modules.trips.models import Trip, TripStatus
 from app.modules.trips.service import ECUADOR_TIMEZONE
@@ -187,9 +191,108 @@ def segments_overlap(first: tuple[int, int], second: tuple[int, int]) -> bool:
 # ---------------------------------------------------------------------------
 
 
+REVIEW_EXPIRED_MESSAGE = (
+    "El comprobante no se alcanzó a revisar a tiempo, así que la reserva se canceló "
+    "y los asientos se liberaron. Acércate a una oficina de la cooperativa con tu "
+    "comprobante para que te emitan el boleto o te devuelvan el dinero."
+)
+
+
+def cancel_expired_reviews(db: Session, current_time: datetime) -> int:
+    """
+    Cancela las reservas cuyo comprobante nadie revisó dentro del tiempo máximo.
+    El pago queda vencido y el pasajero recibe el aviso de ir a la oficina.
+    """
+    in_review = db.scalars(
+        select(Reservation).where(
+            Reservation.status == ReservationStatus.PAYMENT_REVIEW,
+            Reservation.review_expires_at.is_not(None),
+        )
+    ).all()
+
+    cancelled = 0
+    for reservation in in_review:
+        if as_local(reservation.review_expires_at) > current_time:
+            continue
+
+        reservation.status = ReservationStatus.CANCELLED
+        reservation.review_expires_at = None
+        for payment in db.scalars(
+            select(Payment).where(
+                Payment.reservation_id == reservation.id,
+                Payment.status == PaymentStatus.PENDING,
+            )
+        ).all():
+            payment.status = PaymentStatus.EXPIRED
+
+        notify(
+            db,
+            account_id=reservation.buyer_account_id,
+            event=NotificationEvent.PAYMENT_REVIEW_EXPIRED,
+            title="Comprobante sin revisar",
+            message=REVIEW_EXPIRED_MESSAGE,
+            reservation_id=reservation.id,
+        )
+        cancelled += 1
+
+    return cancelled
+
+
+def alert_clerks_about_due_reviews(db: Session, current_time: datetime) -> int:
+    """
+    Avisa a los oficinistas de la cooperativa cuando un comprobante llega a la
+    mitad de su tiempo de revisión. Cada reserva se avisa una sola vez.
+    """
+    in_review = db.scalars(
+        select(Reservation).where(
+            Reservation.status == ReservationStatus.PAYMENT_REVIEW,
+            Reservation.review_expires_at.is_not(None),
+            Reservation.review_alert_sent_at.is_(None),
+        )
+    ).all()
+
+    alerted = 0
+    for reservation in in_review:
+        trip = db.get(Trip, reservation.trip_id)
+        cooperative = db.get(Cooperative, trip.cooperative_id)
+        deadline = as_local(reservation.review_expires_at)
+        half_time = timedelta(minutes=cooperative.payment_review_timeout_minutes / 2)
+        if current_time < deadline - half_time:
+            continue
+
+        clerk_account_ids = db.scalars(
+            select(Staff.account_id)
+            .join(Account, Staff.account_id == Account.id)
+            .where(
+                Staff.cooperative_id == trip.cooperative_id,
+                Staff.position == StaffPosition.CLERK,
+                Staff.is_active.is_(True),
+                Account.is_active.is_(True),
+            )
+        ).all()
+        for account_id in clerk_account_ids:
+            notify(
+                db,
+                account_id=account_id,
+                event=NotificationEvent.PAYMENT_REVIEW_DUE,
+                title="Comprobante por vencer",
+                message=(
+                    f"El comprobante de la reserva #{reservation.id} vence a las "
+                    f"{deadline:%H:%M}. Revísalo antes de que la reserva se cancele."
+                ),
+                reservation_id=reservation.id,
+            )
+
+        reservation.review_alert_sent_at = current_time
+        alerted += 1
+
+    return alerted
+
+
 def release_expired_reservations(db: Session) -> int:
     """
-    Marca como vencidas las reservas que no se pagaron a tiempo.
+    Marca como vencidas las reservas que no se pagaron a tiempo y cancela
+    las que tienen el comprobante sin revisar después del tiempo máximo.
     Sus asientos quedan libres para otros pasajeros.
     """
     current_time = now_local()
@@ -218,7 +321,13 @@ def release_expired_reservations(db: Session) -> int:
             )
             expired += 1
 
-    if expired:
+    expired += cancel_expired_reviews(db, current_time)
+    # La sesión no hace autoflush: sin esto, la consulta siguiente devolvería las
+    # reservas recién canceladas (aún como «en revisión» en la base) con la fecha ya vacía.
+    db.flush()
+    alerted = alert_clerks_about_due_reviews(db, current_time)
+
+    if expired or alerted:
         db.commit()
 
     return expired
@@ -237,12 +346,25 @@ def get_occupied_seat_ids(
     city_order = get_route_city_order(route)
     occupied: set[int] = set()
 
+    # Asientos de pasajeros que no abordaron: se liberan al iniciar el viaje.
+    no_show_seat_ids = select(Ticket.reservation_seat_id).where(
+        Ticket.trip_id == trip.id,
+        Ticket.status == TicketStatus.NO_SHOW,
+        Ticket.reservation_seat_id.is_not(None),
+    )
+
     reserved_seats = db.scalars(
         select(ReservationSeat)
         .join(Reservation, ReservationSeat.reservation_id == Reservation.id)
         .where(
             Reservation.trip_id == trip.id,
             Reservation.status.in_(ACTIVE_STATUSES),
+            or_(
+                Reservation.status != ReservationStatus.PENDING_PAYMENT,
+                Reservation.expires_at.is_(None),
+                Reservation.expires_at > now_local(),
+            ),
+            ReservationSeat.id.not_in(no_show_seat_ids),
         )
     ).all()
 
@@ -251,7 +373,7 @@ def get_occupied_seat_ids(
         select(Ticket).where(
             Ticket.trip_id == trip.id,
             Ticket.reservation_seat_id.is_(None),
-            Ticket.status != TicketStatus.CANCELLED,
+            Ticket.status.not_in((TicketStatus.CANCELLED, TicketStatus.NO_SHOW)),
         )
     ).all()
 
@@ -279,22 +401,63 @@ def get_trip_seats(
     trip_id: int,
     origin_city_id: int,
     destination_city_id: int,
+    *,
+    release_expired: bool = True,
 ) -> TripSeatsResponse:
     """
     Devuelve el mapa de asientos del bus del viaje,
     indicando cuáles están libres para el tramo consultado.
     """
-    release_expired_reservations(db)
+    if release_expired:
+        release_expired_reservations(db)
 
     trip = get_bookable_trip(db, trip_id)
     segment = get_segment(trip.frequency.route, origin_city_id, destination_city_id)
     occupied = get_occupied_seat_ids(db, trip, segment)
 
-    template: BusTemplate = trip.bus.template
+    template: BusTemplate = trip.template or trip.bus.template
     seats = sorted(
         template.seats,
         key=lambda seat: (seat.floor, seat.number),
     )
+    seat_types = sorted(
+        {seat.seat_type for seat in template.seats},
+        key=lambda seat_type: seat_type.value,
+    )
+    fares = [
+        PublicTripFare(
+            seatType=seat_type,
+            price=get_fare_price(
+                db,
+                trip.frequency.route_id,
+                origin_city_id,
+                destination_city_id,
+                next(seat for seat in template.seats if seat.seat_type == seat_type),
+            ),
+        )
+        for seat_type in seat_types
+    ]
+    route = trip.frequency.route
+    route_stops = [
+        TripRouteStop(
+            cityId=route.origin_city_id,
+            cityName=db.get(City, route.origin_city_id).name,
+            distanceFromOriginKm=Decimal("0.00"),
+        ),
+        *[
+            TripRouteStop(
+                cityId=stop.city_id,
+                cityName=db.get(City, stop.city_id).name,
+                distanceFromOriginKm=stop.distance_from_origin_km,
+            )
+            for stop in sorted(route.stops, key=lambda item: item.stop_order)
+        ],
+        TripRouteStop(
+            cityId=route.destination_city_id,
+            cityName=db.get(City, route.destination_city_id).name,
+            distanceFromOriginKm=route.total_distance_km,
+        ),
+    ]
 
     return TripSeatsResponse(
         tripId=trip.id,
@@ -316,6 +479,53 @@ def get_trip_seats(
             )
             for seat in seats
         ],
+        fares=fares,
+        routeStops=route_stops,
+        totalDistanceKm=route.total_distance_km,
+    )
+
+
+def get_public_trip_seats(
+    db: Session,
+    trip_id: int,
+    origin_city_id: int,
+    destination_city_id: int,
+) -> PublicTripSeatsResponse:
+    visible_trip = db.scalar(
+        select(Trip.id)
+        .join(Frequency, Trip.frequency_id == Frequency.id)
+        .join(Route, Frequency.route_id == Route.id)
+        .join(Bus, Trip.bus_id == Bus.id)
+        .outerjoin(
+            RouteSheet,
+            and_(
+                Trip.route_sheet_id == RouteSheet.id,
+                RouteSheet.cooperative_id == Trip.cooperative_id,
+            ),
+        )
+        .where(
+            Trip.id == trip_id,
+            Trip.cooperative_id == Frequency.cooperative_id,
+            Trip.cooperative_id == Route.cooperative_id,
+            Trip.cooperative_id == Bus.cooperative_id,
+            Frequency.is_active.is_(True),
+            Route.is_active.is_(True),
+            Bus.is_active.is_(True),
+            or_(
+                Trip.route_sheet_id.is_(None),
+                RouteSheet.status == RouteSheetStatus.PUBLISHED,
+            ),
+        )
+    )
+    if visible_trip is None:
+        raise TripNotFoundError("El viaje no existe o ya no está disponible.")
+
+    availability = get_trip_seats(
+        db, trip_id, origin_city_id, destination_city_id, release_expired=False
+    )
+    return PublicTripSeatsResponse(
+        **availability.model_dump(exclude={"fares"}),
+        fares=availability.fares,
     )
 
 
@@ -331,7 +541,7 @@ def get_fare_price(
     destination_city_id: int,
     seat: TemplateSeat,
 ) -> Decimal:
-    """Busca la tarifa del tramo según el tipo de asiento."""
+    """Busca la tarifa exacta; si falta, la calcula proporcionalmente por kilómetros."""
     fare = db.scalar(
         select(Fare).where(
             Fare.route_id == route_id,
@@ -341,12 +551,68 @@ def get_fare_price(
         )
     )
 
-    if fare is None:
+    if fare is not None:
+        return fare.price
+
+    route = db.get(Route, route_id)
+    if route is None:
         raise FareNotFoundError(
             f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
         )
 
-    return fare.price
+    city_order = get_route_city_order(route)
+    if (
+        origin_city_id not in city_order
+        or destination_city_id not in city_order
+    ):
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
+        )
+
+    kilometer = {
+        route.origin_city_id: Decimal("0.00"),
+        route.destination_city_id: route.total_distance_km or Decimal("0"),
+    }
+    for stop in sorted(route.stops, key=lambda item: item.stop_order):
+        kilometer[stop.city_id] = stop.distance_from_origin_km or Decimal("0")
+
+    if origin_city_id not in kilometer or destination_city_id not in kilometer:
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
+        )
+    traveled_km = abs(kilometer[destination_city_id] - kilometer[origin_city_id])
+    total_km = route.total_distance_km
+    full_fare = db.scalar(
+        select(Fare).where(
+            Fare.route_id == route_id,
+            Fare.origin_city_id == route.origin_city_id,
+            Fare.destination_city_id == route.destination_city_id,
+            Fare.seat_type == seat.seat_type,
+        )
+    )
+    if full_fare is None:
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo "
+            "ni una tarifa completa para calcular una estimación."
+        )
+    if total_km is None or total_km <= 0:
+        start_index = city_order.index(origin_city_id)
+        end_index = city_order.index(destination_city_id)
+        traveled_segments = end_index - start_index
+        total_segments = len(city_order) - 1
+        provisional = (
+            full_fare.price
+            * Decimal(traveled_segments)
+            / Decimal(total_segments)
+        ).quantize(CENTS, rounding=ROUND_HALF_UP)
+        return provisional
+
+    provisional = (
+        full_fare.price
+        * traveled_km
+        / total_km
+    ).quantize(CENTS, rounding=ROUND_HALF_UP)
+    return provisional
 
 
 def calculate_discount(base_price: Decimal, category: PassengerCategory) -> Decimal:
@@ -428,7 +694,25 @@ def create_reservation(
     segment = get_segment(route, payload.originCityId, payload.destinationCityId)
     occupied = get_occupied_seat_ids(db, trip, segment)
 
-    template_seats = {seat.id: seat for seat in trip.bus.template.seats}
+    template_seats = {seat.id: seat for seat in (trip.template or trip.bus.template).seats}
+    if payload.seatSelections is not None:
+        requested_counts = {
+            selection.seatType: selection.quantity
+            for selection in payload.seatSelections
+        }
+        actual_counts: dict[object, int] = {}
+        for item in payload.seats:
+            seat = template_seats.get(item.seatId)
+            if seat is None:
+                raise SeatUnavailableError("El asiento no pertenece al bus de este viaje.")
+            actual_counts[seat.seat_type] = actual_counts.get(seat.seat_type, 0) + 1
+        if actual_counts != {
+            seat_type: requested_counts.get(seat_type, 0)
+            for seat_type in actual_counts
+        } or set(actual_counts) != set(requested_counts):
+            raise SeatUnavailableError(
+                "Los asientos seleccionados no coinciden con las cantidades solicitadas por tipo."
+            )
 
     reservation_seats: list[ReservationSeat] = []
     total = Decimal("0.00")
@@ -650,7 +934,9 @@ def build_reservation_read(
         tripId=reservation.trip_id,
         status=reservation.status,
         originCityId=first_seat.origin_city_id,
+        originCityName=db.get(City, first_seat.origin_city_id).name,
         destinationCityId=first_seat.destination_city_id,
+        destinationCityName=db.get(City, first_seat.destination_city_id).name,
         departureAt=trip.departure_at,
         expiresAt=reservation.expires_at,
         total=(

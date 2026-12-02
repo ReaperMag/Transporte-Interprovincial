@@ -9,7 +9,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.core.validators import Cedula, EmailWithDomain, PersonName
+from app.core.validators import Cedula, EmailWithDomain, PersonName, StrongPassword
 
 
 # Política de contraseñas compartida por el registro y la recuperación.
@@ -25,7 +25,9 @@ class SignupRequest(BaseModel):
     # Solo cédulas ecuatorianas, con su dígito verificador.
     idNumber: Cedula
     email: EmailWithDomain
-    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+    password: StrongPassword = Field(
+        min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
+    )
     confirmPassword: str
 
     @model_validator(mode="after")
@@ -54,7 +56,9 @@ class LoginResponse(BaseModel):
 
     accountId: int
     email: EmailStr
-    accountType: Literal["passenger", "cooperative", "oficinista", "super_admin"]
+    accountType: Literal[
+        "passenger", "cooperative", "oficinista", "personal_bus", "super_admin"
+    ]
 
 
 class EmailRequest(BaseModel):
@@ -88,7 +92,9 @@ class ResetPasswordRequest(BaseModel):
 
     email: EmailStr
     code: str = Field(pattern=r"^\d{6}$")
-    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+    password: StrongPassword = Field(
+        min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
+    )
     confirmPassword: str
 
     @field_validator("code", mode="before")

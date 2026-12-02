@@ -7,6 +7,65 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.2.0] - 2026-12-02
+
+Versión estable que reúne el trabajo integrado en `develop` desde la versión 1.1.0-beta.1. Es la primera versión que se puede ejecutar con Docker.
+
+### Added
+
+- El backend y el frontend se ejecutan con Docker: imagen de la API, imagen de la página servida con Nginx y `infra/docker/docker-compose.yml` para levantar ambos con un solo comando. Las imágenes se etiquetan con la versión del sistema mediante `APP_VERSION` (#155).
+- La confirmación de la reserva, «Mis reservas» y la página de pago muestran el desglose del precio de cada asiento: tarifa base, descuento con la categoría del pasajero y su porcentaje, y precio final, además del subtotal, el ahorro por descuentos y el total. Los valores son los que calcula la API (#122).
+- En viajes disponibles se puede elegir un viaje: la fila se resalta y a la derecha aparece un resumen con los detalles del viaje, el precio por tipo de asiento, la cantidad de boletos y el total estimado para pasajeros regulares, con el botón «Continuar con la reserva». Los descuentos de ley se aplican al registrar a los pasajeros. En tablet y celular el resumen va debajo de la lista, con una barra inferior que muestra el total. Aplica en la página principal y en el panel del pasajero (#101).
+- Asistente de dos pasos para registrar una cooperativa desde el panel del administrador (#45).
+- Catálogos globales de vehículos administrados por el administrador y usados por las cooperativas al registrar sus buses (#46, #63).
+- Catálogo geográfico nacional precargado y administrable (#47).
+- Página inicial pública con filtros para buscar viajes (#48).
+- Personalización visual de la cooperativa y del panel del oficinista (#50).
+- Catálogo de tipos de asiento por cooperativa (#54) y edición de plantillas y asientos de los buses (#66).
+- Cuentas y panel del personal del bus, con el control del viaje en curso (#72, #74, #80).
+- Venta a bordo en efectivo (#76) y reporte del viaje (#78).
+- Módulo del chofer integrado en el panel de la cooperativa (#83).
+- Guardado del boleto en Google Wallet (#86) y descarga del boleto como imagen (#87).
+- Compra de publicidad por días para que las cooperativas destaquen sus viajes (#99).
+- Lectura y validación de boletos con código QR desde el panel del personal del bus (#102).
+- Registro de la llegada a cada parada durante el recorrido (#108) y barra con la ubicación actual por parada, que reactiva el escáner QR al cambiar de tramo (#116).
+- Mapa con el recorrido del viaje en «Ver más» (#109) y detalle completo del recorrido (#120).
+- Botón para cargar los datos de la cuenta en el formulario de pasajeros al reservar (#113).
+- Kilómetros, subrutas y detalles del bus en los viajes, con la reserva y el boleto ajustados a la subruta elegida (#125).
+- Contraseñas seguras en el registro y en el cambio de contraseña, con una lista que marca cada requisito cumplido: 8 caracteres, mayúscula, minúscula, número y símbolo (#142).
+
+### Changed
+
+- La búsqueda de viajes (origen, destino y fecha) está ahora en la página principal, debajo de la presentación, y muestra los resultados en la misma página sin iniciar sesión. Se quitó la pestaña «Viajes disponibles» del menú público y `/viajes` redirige a la búsqueda de la página principal. El botón «Reservar» pide iniciar sesión y, al ingresar, abre la selección de asientos del viaje elegido; la vista previa de asientos ofrece también crear una cuenta (#94).
+- Las pestañas de los próximos 7 días se reemplazaron por un calendario que permite buscar viajes en cualquier fecha entre hoy y los próximos 90 días, tanto en la página principal como en el panel del pasajero. Si la fecha elegida no tiene viajes publicados, se muestra un aviso. `/trips/public/search` acepta `travel_date`; sin fecha, mantiene los próximos 7 días (#96).
+- `/trips/search` y `/trips/public/search` responden `422` si `travel_date` es una fecha pasada o supera los 90 días. Antes, `/trips/search` devolvía una lista vacía con fechas pasadas (#96).
+- Los viajes disponibles se muestran en filas horizontales de ancho completo, en lugar de tarjetas en cuadrícula, en la página principal y en el panel del pasajero. Cada fila muestra la salida con la llegada aproximada, la ruta, la cooperativa y el bus, los asientos libres, el precio «Desde» con las tarifas y los botones; en tablet y celular se reorganiza sin desplazamiento horizontal (#98).
+- Mejor navegación en la gestión de rutas y frecuencias de las cooperativas (#53, #81).
+- El tiempo para revisar un comprobante de pago tiene un límite (#70).
+- El mapa de asientos solo permite elegir la cantidad de asientos indicada antes (#118).
+- La venta en oficina valida que la cédula sea ecuatoriana antes de registrar la venta (#133).
+- Los teléfonos se validan con el formato de Ecuador, celular o fijo, en el backend y el frontend (#134).
+- «Mis reservas» muestra los nombres de las ciudades de origen y destino (#135).
+- El panel del pasajero usa la barra lateral y el encabezado del sistema; las reservas y los boletos se muestran con forma de boleto (#136).
+- La barra lateral de los paneles se puede plegar (#137).
+- Las páginas públicas usan el logo y el nombre de RutaEcuador (#138).
+- Las pantallas de inicio de sesión, registro y recuperación de la cuenta tienen un fondo ilustrado y una tarjeta centrada (#139).
+- La página principal usa todo el ancho de la pantalla (#140).
+- El recorrido del viaje en curso del personal del bus se muestra animado (#141).
+
+### Removed
+
+- El botón de Apple Wallet en el boleto (#90).
+
+### Fixed
+
+- Las marcas de carrocería se muestran solo con el nombre de la marca, sin repetir «Carrocerías» (por ejemplo, «Cepeda»). Las marcas ya guardadas se corrigen al iniciar la API sin perder su relación con los buses, y la API quita esa palabra al crear o editar una marca (#105).
+- Un registro con una cédula nueva ya no la ocupa antes de verificar el correo. La cédula se asigna solo al verificar el correo o restablecer la contraseña; si varias cuentas sin verificar usan la misma cédula, se vincula la primera que verifique y las demás reciben un mensaje genérico. Las cuentas existentes conservan su vínculo (#92).
+- Las plantillas de asientos validan la capacidad máxima del bus (#59).
+- El mapa de asientos diferencia los asientos ocupados de los bloqueados (#111).
+- El panel del pasajero recupera los estilos que se perdieron al integrar otra rama (#131).
+- El aviso de número de disco repetido tiene la tilde correcta en «número» (#132).
+
 ## [1.1.0-beta.1] - 2026-11-04
 
 Versión beta de preparación para el despliegue.
@@ -141,5 +200,6 @@ consulta la sección «Problemas conocidos» antes de usarla.
 - **Nuevas variables de entorno:** `apps/api/.env.example` documenta las variables opcionales de Google Wallet y Apple Wallet.
 - **`pnpm format:check` falla** en archivos que ya tenían problemas de formato antes de esta versión. `pnpm lint`, `pnpm typecheck`, `pnpm build:web` y `pytest` pasan.
 
-[Sin publicar]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.0.0-alpha.1...develop
+[Sin publicar]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.2.0...develop
+[1.2.0]: https://github.com/ReaperMag/Transporte-Interprovincial/compare/v1.1.0-beta.1...v1.2.0
 [1.0.0-alpha.1]: https://github.com/ReaperMag/Transporte-Interprovincial/releases/tag/v1.0.0-alpha.1

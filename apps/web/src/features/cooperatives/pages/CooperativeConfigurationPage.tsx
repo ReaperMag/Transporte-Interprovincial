@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   getAuthenticatedCooperativeProfile,
   updateAuthenticatedCooperativeProfile,
+  uploadAuthenticatedCooperativeLogo,
   type CooperativeProfile,
 } from '../services/cooperative.service';
 import { cleanPhone, emailError, phoneError } from '../../../shared/utils/validation';
@@ -10,7 +12,7 @@ import './CooperativeConfigurationPage.css';
 type EditableProfile = {
   [Field in keyof Omit<CooperativeProfile, 'id' | 'name' | 'ruc'>]: string;
 };
-type NullableEditableProfile = Omit<CooperativeProfile, 'id' | 'name' | 'ruc'>;
+type NullableEditableProfile = Omit<CooperativeProfile, 'id' | 'name' | 'ruc' | 'logoUrl'>;
 
 const emptyProfile: EditableProfile = {
   address: '',
@@ -24,7 +26,12 @@ const emptyProfile: EditableProfile = {
   tiktokUrl: '',
   websiteUrl: '',
   description: '',
+  paymentReviewTimeoutMinutes: '30',
 };
+
+// Límites del backend para el tiempo de revisión del comprobante, en minutos.
+const MIN_REVIEW_MINUTES = 10;
+const MAX_REVIEW_MINUTES = 120;
 
 function toEditableProfile(profile: CooperativeProfile): EditableProfile {
   return {
@@ -39,6 +46,7 @@ function toEditableProfile(profile: CooperativeProfile): EditableProfile {
     tiktokUrl: profile.tiktokUrl ?? '',
     websiteUrl: profile.websiteUrl ?? '',
     description: profile.description ?? '',
+    paymentReviewTimeoutMinutes: String(profile.paymentReviewTimeoutMinutes),
   };
 }
 
@@ -47,7 +55,6 @@ function toNullableProfile(profile: EditableProfile): NullableEditableProfile {
     address: profile.address.trim() || null,
     phone: profile.phone.trim() || null,
     email: profile.email.trim() || null,
-    logoUrl: profile.logoUrl.trim() || null,
     primaryColor: profile.primaryColor,
     secondaryColor: profile.secondaryColor,
     facebookUrl: profile.facebookUrl.trim() || null,
@@ -55,10 +62,16 @@ function toNullableProfile(profile: EditableProfile): NullableEditableProfile {
     tiktokUrl: profile.tiktokUrl.trim() || null,
     websiteUrl: profile.websiteUrl.trim() || null,
     description: profile.description.trim() || null,
+    paymentReviewTimeoutMinutes: Number(profile.paymentReviewTimeoutMinutes),
   } satisfies NullableEditableProfile;
 }
 
+type CooperativeLayoutContext = {
+  onCooperativeProfileSaved: (profile: CooperativeProfile) => void;
+};
+
 export function CooperativeConfigurationPage() {
+  const { onCooperativeProfileSaved } = useOutletContext<CooperativeLayoutContext>();
   const [identity, setIdentity] = useState<Pick<CooperativeProfile, 'name' | 'ruc'> | null>(null);
   const [profile, setProfile] = useState<EditableProfile>(emptyProfile);
   const [isLoading, setIsLoading] = useState(true);
@@ -66,6 +79,7 @@ export function CooperativeConfigurationPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [selectedLogo, setSelectedLogo] = useState<File | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -111,7 +125,15 @@ export function CooperativeConfigurationPage() {
     event.preventDefault();
     setSuccess(null);
 
-    const validationError = phoneError(profile.phone) ?? emailError(profile.email, false);
+    const reviewMinutes = Number(profile.paymentReviewTimeoutMinutes);
+    const validationError =
+      phoneError(profile.phone) ??
+      emailError(profile.email, false) ??
+      (Number.isInteger(reviewMinutes) &&
+      reviewMinutes >= MIN_REVIEW_MINUTES &&
+      reviewMinutes <= MAX_REVIEW_MINUTES
+        ? null
+        : `El tiempo de revisión debe estar entre ${MIN_REVIEW_MINUTES} y ${MAX_REVIEW_MINUTES} minutos.`);
     if (validationError) {
       setError(validationError);
       return;
@@ -121,8 +143,14 @@ export function CooperativeConfigurationPage() {
     setError(null);
 
     try {
+      if (selectedLogo) {
+        await uploadAuthenticatedCooperativeLogo(selectedLogo);
+        setSelectedLogo(null);
+      }
       const saved = await updateAuthenticatedCooperativeProfile(toNullableProfile(profile));
       setProfile(toEditableProfile(saved));
+      onCooperativeProfileSaved(saved);
+      setLogoFailed(false);
       setSuccess('La configuración se guardó correctamente.');
     } catch (saveError) {
       setError(
@@ -217,14 +245,30 @@ export function CooperativeConfigurationPage() {
                     />
                   </label>
                   <label className="cooperative-configuration__field--full">
-                    Logo (URL de imagen HTTPS o HTTP)
+                    Logotipo (PNG o JPG, máximo 5 MB)
                     <input
-                      type="url"
-                      maxLength={500}
-                      placeholder="https://ejemplo.com/logo.png"
-                      value={profile.logoUrl}
-                      onChange={(event) => updateField('logoUrl', event.target.value)}
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null;
+                        setError(null);
+                        setSuccess(null);
+                        if (file && !['image/png', 'image/jpeg'].includes(file.type)) {
+                          setError('Selecciona una imagen PNG o JPG.');
+                          event.target.value = '';
+                          setSelectedLogo(null);
+                          return;
+                        }
+                        if (file && file.size > 5 * 1024 * 1024) {
+                          setError('El logotipo no puede superar 5 MB.');
+                          event.target.value = '';
+                          setSelectedLogo(null);
+                          return;
+                        }
+                        setSelectedLogo(file);
+                      }}
                     />
+                    {selectedLogo && <small>Archivo seleccionado: {selectedLogo.name}</small>}
                   </label>
                   <label>
                     Facebook
@@ -274,6 +318,32 @@ export function CooperativeConfigurationPage() {
                       value={profile.description}
                       onChange={(event) => updateField('description', event.target.value)}
                     />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset disabled={isSaving}>
+                <legend>Revisión de comprobantes</legend>
+                <div className="cooperative-configuration__fields">
+                  <label>
+                    Tiempo máximo de revisión (minutos)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={MIN_REVIEW_MINUTES}
+                      max={MAX_REVIEW_MINUTES}
+                      step={1}
+                      required
+                      value={profile.paymentReviewTimeoutMinutes}
+                      onChange={(event) =>
+                        updateField('paymentReviewTimeoutMinutes', event.target.value)
+                      }
+                    />
+                    <small>
+                      Si el comprobante no se revisa en este tiempo, la reserva se cancela y se
+                      liberan los asientos. Puede ser de {MIN_REVIEW_MINUTES} a {MAX_REVIEW_MINUTES}{' '}
+                      minutos.
+                    </small>
                   </label>
                 </div>
               </fieldset>

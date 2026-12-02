@@ -110,6 +110,12 @@
   transform: translateY(-2px);
 }
 
+.bus-seat-map__seat--readonly,
+.bus-seat-map__seat--readonly:hover {
+  cursor: default;
+  transform: none;
+}
+
 .bus-seat-map__seat--vip {
   border-color: #d6b56d;
   background: #fef3c7;
@@ -131,16 +137,36 @@
 
 .bus-seat-map__seat--unavailable,
 .bus-seat-map__seat--unavailable.bus-seat-map__seat--vip {
-  border-color: #d1d5db;
-  background: #e5e7eb;
-  color: #9ca3af;
-  text-decoration: line-through;
+  border: 1px dashed #6b7280;
+  background: repeating-linear-gradient(135deg, #e5e7eb 0 6px, #cbd0d8 6px 12px);
+  color: #374151;
+}
+
+/* Un ocupado VIP conserva el tinte ámbar para saber qué tipo de asiento era */
+.bus-seat-map__seat--unavailable.bus-seat-map__seat--vip {
+  border-color: #a16207;
+  background: repeating-linear-gradient(135deg, #fef3c7 0 6px, #ecd9a0 6px 12px);
+  color: #78350f;
+}
+
+/* Libre, pero bloqueado (por ejemplo, al llegar al máximo de asientos) */
+.bus-seat-map__seat--blocked {
+  border-style: dashed;
+  opacity: 0.5;
 }
 
 .bus-seat-map__seat-number {
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1;
+}
+
+.bus-seat-map__status-label {
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .bus-seat-map__vip-label {

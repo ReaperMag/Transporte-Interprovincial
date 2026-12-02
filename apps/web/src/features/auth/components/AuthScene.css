@@ -1,0 +1,184 @@
+.auth-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f7f6f3 0%, #e7f2ef 100%);
+  pointer-events: none;
+}
+
+.auth-scene svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+.auth-scene__sky {
+  top: 0;
+  height: auto;
+}
+
+.auth-scene__ground {
+  bottom: 0;
+  height: auto;
+  min-height: 34vh;
+}
+
+.auth-scene__sun {
+  fill: #f0c27d;
+}
+
+.auth-scene__cloud ellipse {
+  fill: #fff;
+}
+
+.auth-scene__route {
+  fill: none;
+  stroke: #e6b874;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 12 14;
+  opacity: 0.7;
+  animation: auth-scene-route 1.6s linear infinite;
+}
+
+.auth-scene__pin path {
+  fill: #e6b874;
+}
+
+.auth-scene__pin circle {
+  fill: #fff;
+}
+
+.auth-scene__pin--b path,
+.auth-scene__pin--d path {
+  fill: #0e5a6b;
+}
+
+.auth-scene__pin {
+  animation: auth-scene-bob 2.4s ease-in-out infinite;
+}
+
+.auth-scene__pin--b {
+  animation-delay: 0.6s;
+}
+
+.auth-scene__pin--c {
+  animation-delay: 1.2s;
+}
+
+.auth-scene__pin--d {
+  animation-delay: 1.8s;
+}
+
+.auth-scene__peak {
+  fill: #a6c5c6;
+}
+
+.auth-scene__snow {
+  fill: #fff;
+}
+
+.auth-scene__suitcase rect:first-child {
+  fill: #f0c27d;
+}
+
+.auth-scene__suitcase rect:nth-child(2),
+.auth-scene__suitcase path {
+  stroke: #b98a45;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.auth-scene__stop rect {
+  fill: #5b6670;
+}
+
+.auth-scene__stop circle {
+  fill: #fff;
+  stroke: #0e5a6b;
+  stroke-width: 8;
+}
+
+.auth-scene__stop text {
+  fill: #0e5a6b;
+  font:
+    800 22px 'Plus Jakarta Sans',
+    system-ui,
+    sans-serif;
+}
+
+.auth-scene__bus {
+  animation: auth-scene-bounce 0.7s ease-in-out infinite;
+}
+
+.auth-scene__bus-name {
+  fill: #132d36;
+  font:
+    800 18px 'Plus Jakarta Sans',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.auth-scene__wheel {
+  animation: auth-scene-spin 1s linear infinite;
+}
+
+.auth-scene__hill {
+  fill: #215d68;
+}
+
+.auth-scene__cloud--slow {
+  animation: auth-scene-cloud 60s linear infinite;
+}
+
+.auth-scene__cloud--fast {
+  animation: auth-scene-cloud 42s linear infinite reverse;
+}
+
+@keyframes auth-scene-route {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+
+@keyframes auth-scene-bob {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes auth-scene-bounce {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes auth-scene-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes auth-scene-cloud {
+  50% {
+    transform: translateX(120px);
+  }
+}
+
+@media (max-width: 760px) {
+  .auth-scene__ground {
+    height: 30vh;
+  }
+
+  .auth-scene__stop {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-scene * {
+    animation: none !important;
+  }
+}

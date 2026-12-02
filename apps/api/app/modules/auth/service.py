@@ -24,10 +24,11 @@ from app.modules.passengers.linking import (
     GENERIC_MISMATCH_MESSAGE,
     PassengerLinkError,
     can_claim_passenger,
-    link_pending_passenger,
+    link_account_passenger,
 )
+from app.modules.passengers.models import Passenger
 from app.modules.passengers.repository import (
-    create_passenger,
+    create_pending_signup,
     get_passenger_by_id_number,
 )
 
@@ -49,9 +50,11 @@ def register_passenger(
     data: SignupRequest,
 ) -> SignupResponse:
     """
-    Registra una cuenta de pasajero y su perfil.
+    Registra una cuenta de pasajero pendiente de verificar su correo.
 
-    Las dos operaciones se realizan en una sola transacción.
+    La cédula no se asigna todavía: se concreta al verificar el correo o al
+    restablecer la contraseña (ver link_account_passenger).
+    Todas las operaciones se realizan en una sola transacción.
     Si ocurre un error, se revierten los cambios.
     """
 
@@ -65,22 +68,8 @@ def register_passenger(
                 "El correo electrónico ya está registrado."
             )
 
-        # 2. Comprobar si ya existe la identificación. Si viene de una venta
-        #    en oficina (sin cuenta) y los datos coinciden, se reclama ese
-        #    registro en lugar de crear otro.
-        existing_passenger = get_passenger_by_id_number(db, id_number)
-        if existing_passenger is not None:
-            if existing_passenger.account_id is not None:
-                raise SignupConflictError(
-                    "La identificación ya tiene un registro previo."
-                )
-            if not can_claim_passenger(
-                existing_passenger,
-                first_name=data.firstName,
-                last_name=data.lastName,
-                email=email,
-            ):
-                raise SignupConflictError(GENERIC_MISMATCH_MESSAGE)
+        # 2. Comprobar si ya existe la identificación.
+        existing_passenger = _claimable_passenger(db, data, id_number, email)
 
         # 3. Proteger la contraseña antes de almacenarla.
         password_hash = hash_password(data.password)
@@ -95,19 +84,19 @@ def register_passenger(
             is_email_verified=False,
         )
 
-        # 5. Crear el perfil relacionado con la cuenta o, si la cédula viene
-        #    de una venta en oficina, dejar la vinculación pendiente hasta
-        #    que verifique su correo. Mientras tanto no ve esos viajes.
+        # 5. Dejar la cédula pendiente hasta que verifique su correo. Si viene
+        #    de una venta en oficina, se recuerda ese registro (no ve esos
+        #    viajes todavía). Si es nueva, solo se guardan los datos: la
+        #    cédula no queda asignada y no bloquea a su dueño real.
         if existing_passenger is not None:
             account.pending_passenger_id = existing_passenger.id
         else:
-            create_passenger(
+            create_pending_signup(
                 db,
+                account_id=account.id,
                 id_number=id_number,
                 first_name=data.firstName,
                 last_name=data.lastName,
-                email=email,
-                account_id=account.id,
             )
 
         # 6. Generar el código de verificación.
@@ -135,6 +124,37 @@ def register_passenger(
     except Exception:
         db.rollback()
         raise
+
+
+def _claimable_passenger(
+    db: Session,
+    data: SignupRequest,
+    id_number: str,
+    email: str,
+) -> Passenger | None:
+    """
+    Revisa la identificación de quien se registra.
+
+    Si viene de una venta en oficina (sin cuenta) y los datos coinciden,
+    devuelve ese registro para reclamarlo en lugar de crear otro. Si no
+    existe, devuelve None. En cualquier otro caso rechaza el registro.
+    """
+    existing_passenger = get_passenger_by_id_number(db, id_number)
+    if existing_passenger is None:
+        return None
+
+    if existing_passenger.account_id is not None:
+        raise SignupConflictError(
+            "La identificación ya tiene un registro previo."
+        )
+    if not can_claim_passenger(
+        existing_passenger,
+        first_name=data.firstName,
+        last_name=data.lastName,
+        email=email,
+    ):
+        raise SignupConflictError(GENERIC_MISMATCH_MESSAGE)
+    return existing_passenger
 
 
 def authenticate_passenger(
@@ -242,7 +262,7 @@ def _complete_verification(db: Session, account: Account) -> None:
     """
     account.is_email_verified = True
     try:
-        link_pending_passenger(db, account)
+        link_account_passenger(db, account)
     except PassengerLinkError:
         db.rollback()
         raise

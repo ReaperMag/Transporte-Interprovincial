@@ -6,10 +6,15 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import hash_password
 from app.modules.accounts.models import Account, AccountType
-from app.modules.buses.models import BusGroup, BusTemplate, TemplateSeat
+from app.modules.buses.models import Bus, BusGroup, BusTemplate, TemplateSeat
 from app.modules.cooperatives.models import Cooperative
 from app.modules.roles_permissions.seed import COOPERATIVE_ADMIN_ROLE, ensure_default_roles
 from app.modules.staff.models import Staff, StaffPosition
+from app.modules.vehicle_catalog.models import BodyworkBrand, ChassisBrand
+from app.modules.vehicle_catalog.service import (
+    delete_item,
+    ensure_vehicle_catalog,
+)
 
 
 PASSWORD = "ClaveCooperativa123!"
@@ -333,7 +338,7 @@ def test_bus_with_staff_assignment_cannot_be_deleted(test_environment):
                 first_name="Chofer",
                 last_name="Asignado",
                 id_number="1712345675",
-                position=StaffPosition.DRIVER,
+                position=StaffPosition.BUS_STAFF,
                 assigned_bus_id=created.json()["id"],
             )
         )
@@ -846,3 +851,604 @@ def test_cooperative_cannot_list_another_tenant_bus_templates(test_environment):
 
     assert login(client, "template-other@example.com").status_code == 200
     assert client.get(f"{BUSES_URL}/templates").json() == []
+
+def test_bus_rejects_custom_template_exceeding_capacity(test_environment):
+    client, engine = test_environment
+
+    cooperative = create_cooperative(
+        engine,
+        name="Prueba de capacidad",
+        email="capacity-validation@example.com",
+    )
+
+    group_id = create_group(
+        engine,
+        cooperative.id,
+        "Interprovinciales",
+    )
+
+    assert login(
+        client,
+        "capacity-validation@example.com",
+    ).status_code == 200
+
+    template = {
+        "name": "Plantilla que supera capacidad",
+        "floors": 2,
+        "hasBathroom": False,
+        "rows": 2,
+        "columns": 2,
+        "seats": [
+            {
+                "number": 1,
+                "floor": 1,
+                "row": 1,
+                "column": 1,
+                "seatType": "normal",
+            },
+            {
+                "number": 2,
+                "floor": 1,
+                "row": 1,
+                "column": 2,
+                "seatType": "normal",
+            },
+            {
+                "number": 3,
+                "floor": 2,
+                "row": 1,
+                "column": 1,
+                "seatType": "vip",
+            },
+        ],
+    }
+
+    payload = custom_bus_payload(
+        group_id,
+        template,
+        capacity=2,
+        plate="CAP-0001",
+    )
+
+    response = client.post(
+        BUSES_URL,
+        json=payload,
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 422, response.text
+    assert "capacidad máxima" in response.text
+
+
+def test_bus_rejects_saved_template_exceeding_capacity(test_environment):
+    client, engine = test_environment
+
+    cooperative = create_cooperative(
+        engine,
+        name="Capacidad plantilla guardada",
+        email="saved-capacity@example.com",
+    )
+
+    group_id = create_group(
+        engine,
+        cooperative.id,
+        "Interprovinciales",
+    )
+
+    assert login(
+        client,
+        "saved-capacity@example.com",
+    ).status_code == 200
+
+    template = {
+        "name": "Plantilla guardada de tres asientos",
+        "floors": 2,
+        "hasBathroom": False,
+        "rows": 2,
+        "columns": 2,
+        "seats": [
+            {
+                "number": 1,
+                "floor": 1,
+                "row": 1,
+                "column": 1,
+                "seatType": "normal",
+            },
+            {
+                "number": 2,
+                "floor": 1,
+                "row": 1,
+                "column": 2,
+                "seatType": "vip",
+            },
+            {
+                "number": 3,
+                "floor": 2,
+                "row": 1,
+                "column": 1,
+                "seatType": "normal",
+            },
+        ],
+    }
+
+    # Crear primero un bus válido para guardar su plantilla.
+    created = client.post(
+        BUSES_URL,
+        json=custom_bus_payload(
+            group_id,
+            template,
+            capacity=3,
+            number="100",
+            plate="CAP-0010",
+        ),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    saved_template_id = created.json()["templateId"]
+
+    # Intentar reutilizar los tres asientos en un bus de capacidad 2.
+    response = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            saved_template_id,
+            capacity=2,
+            number="101",
+            plate="CAP-0011",
+        ),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 422, response.text
+    assert "capacidad máxima" in response.text
+
+
+def test_bus_update_validates_capacity_and_template(test_environment):
+    client, engine = test_environment
+
+    cooperative = create_cooperative(
+        engine,
+        name="Validación actualización",
+        email="update-capacity@example.com",
+    )
+
+    group_id = create_group(
+        engine,
+        cooperative.id,
+        "Interprovinciales",
+    )
+
+    assert login(
+        client,
+        "update-capacity@example.com",
+    ).status_code == 200
+
+    small_template = {
+        "name": "Plantilla de dos asientos",
+        "floors": 2,
+        "hasBathroom": False,
+        "rows": 2,
+        "columns": 2,
+        "seats": [
+            {
+                "number": 1,
+                "floor": 1,
+                "row": 1,
+                "column": 1,
+                "seatType": "normal",
+            },
+            {
+                "number": 2,
+                "floor": 1,
+                "row": 1,
+                "column": 2,
+                "seatType": "vip",
+            },
+        ],
+    }
+
+    large_template = {
+        **small_template,
+        "name": "Plantilla de tres asientos",
+        "seats": [
+            *small_template["seats"],
+            {
+                "number": 3,
+                "floor": 2,
+                "row": 1,
+                "column": 1,
+                "seatType": "normal",
+            },
+        ],
+    }
+
+    # Registrar un bus válido con capacidad de dos pasajeros.
+    first = client.post(
+        BUSES_URL,
+        json=custom_bus_payload(
+            group_id,
+            small_template,
+            capacity=2,
+            number="201",
+            plate="CAP-0201",
+        ),
+        headers=HEADERS,
+    )
+
+    assert first.status_code == 201, first.text
+    bus_id = first.json()["id"]
+
+    # Registrar otra plantilla válida de tres asientos.
+    second = client.post(
+        BUSES_URL,
+        json=custom_bus_payload(
+            group_id,
+            large_template,
+            capacity=3,
+            number="202",
+            plate="CAP-0202",
+        ),
+        headers=HEADERS,
+    )
+
+    assert second.status_code == 201, second.text
+    large_template_id = second.json()["templateId"]
+
+    # Caso 1: no se permite reducir la capacidad a un asiento.
+    reduced_capacity = client.patch(
+        f"{BUSES_URL}/{bus_id}",
+        json={"capacity": 1},
+        headers=HEADERS,
+    )
+
+    assert reduced_capacity.status_code == 422
+    assert "capacidad máxima" in reduced_capacity.text
+
+    # Caso 2: no se permite asignar una plantilla de tres
+    # asientos a un bus con capacidad de dos.
+    changed_template = client.patch(
+        f"{BUSES_URL}/{bus_id}",
+        json={"templateId": large_template_id},
+        headers=HEADERS,
+    )
+
+    assert changed_template.status_code == 422
+    assert "capacidad máxima" in changed_template.text
+
+    # Caso 3: aumentar la capacidad de dos a tres sí se permite.
+    increased_capacity = client.patch(
+        f"{BUSES_URL}/{bus_id}",
+        json={"capacity": 3},
+        headers=HEADERS,
+    )
+
+    assert increased_capacity.status_code == 200, increased_capacity.text
+    assert increased_capacity.json()["capacity"] == 3
+
+    # Caso 4: ahora sí se puede asignar la plantilla de tres.
+    valid_template = client.patch(
+        f"{BUSES_URL}/{bus_id}",
+        json={"templateId": large_template_id},
+        headers=HEADERS,
+    )
+
+    assert valid_template.status_code == 200, valid_template.text
+    assert valid_template.json()["templateId"] == large_template_id
+
+
+# ==========================================================
+# ISSUE #63 - INTEGRACIÓN DE CATÁLOGOS GLOBALES EN BUSES
+# ==========================================================
+
+
+def _catalog_test_context(test_environment, email: str):
+    client, engine = test_environment
+
+    cooperative = create_cooperative(
+        engine,
+        name="Cooperativa de catálogos",
+        email=email,
+    )
+
+    group_id = create_group(
+        engine,
+        cooperative.id,
+        "Interprovinciales",
+    )
+
+    template_id = create_template(engine, cooperative.id)
+
+    with Session(engine) as db:
+        ensure_vehicle_catalog(db)
+
+        chassis = db.scalar(
+            select(ChassisBrand).order_by(ChassisBrand.id)
+        )
+        bodywork = db.scalar(
+            select(BodyworkBrand).order_by(BodyworkBrand.id)
+        )
+
+        assert chassis is not None
+        assert bodywork is not None
+
+        chassis_id = chassis.id
+        bodywork_id = bodywork.id
+
+    assert login(client, email).status_code == 200
+
+    return client, engine, group_id, template_id, chassis_id, bodywork_id
+
+
+def test_bus_saves_independent_chassis_and_bodywork(test_environment):
+    client, engine, group_id, template_id, chassis_id, bodywork_id = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-create@example.com",
+        )
+    )
+
+    response = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            template_id,
+            chassisBrandId=chassis_id,
+            bodyworkBrandId=bodywork_id,
+        ),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 201, response.text
+
+    data = response.json()
+
+    assert data["chassisBrandId"] == chassis_id
+    assert data["bodyworkBrandId"] == bodywork_id
+
+    with Session(engine) as db:
+        bus = db.get(Bus, data["id"])
+        chassis = db.get(ChassisBrand, chassis_id)
+        bodywork = db.get(BodyworkBrand, bodywork_id)
+
+        assert bus is not None
+        assert chassis is not None
+        assert bodywork is not None
+
+        assert bus.chassis_brand == chassis.name
+        assert bus.body_brand == bodywork.name
+        assert bus.brand == chassis.name
+
+    listed = client.get(BUSES_URL)
+
+    assert listed.status_code == 200
+    assert listed.json()[0]["chassisBrandId"] == chassis_id
+    assert listed.json()[0]["bodyworkBrandId"] == bodywork_id
+
+
+def test_bus_rejects_invalid_catalog_references(test_environment):
+    client, engine, group_id, template_id, chassis_id, _ = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-invalid@example.com",
+        )
+    )
+
+    for invalid_data in (
+        {"chassisBrandId": 999999},
+        {"bodyworkBrandId": 999999},
+    ):
+        response = client.post(
+            BUSES_URL,
+            json=bus_payload(
+                group_id,
+                template_id,
+                **invalid_data,
+            ),
+            headers=HEADERS,
+        )
+
+        assert response.status_code == 422, response.text
+
+    created = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            template_id,
+            chassisBrandId=chassis_id,
+        ),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    bus_id = created.json()["id"]
+
+    for invalid_data in (
+        {"chassisBrandId": 999999},
+        {"bodyworkBrandId": 999999},
+    ):
+        response = client.patch(
+            f"{BUSES_URL}/{bus_id}",
+            json=invalid_data,
+            headers=HEADERS,
+        )
+
+        assert response.status_code == 422, response.text
+
+    assert client.get(BUSES_URL).json()[0]["chassisBrandId"] == chassis_id
+
+
+def test_legacy_bus_can_receive_catalog_references(test_environment):
+    client, engine, group_id, template_id, chassis_id, bodywork_id = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-legacy@example.com",
+        )
+    )
+
+    created = client.post(
+        BUSES_URL,
+        json=bus_payload(group_id, template_id),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    bus_id = created.json()["id"]
+
+    assert created.json()["chassisBrandId"] is None
+    assert created.json()["bodyworkBrandId"] is None
+    assert created.json()["brand"] == "Hino"
+
+    updated = client.patch(
+        f"{BUSES_URL}/{bus_id}",
+        json={
+            "chassisBrandId": chassis_id,
+            "bodyworkBrandId": bodywork_id,
+        },
+        headers=HEADERS,
+    )
+
+    assert updated.status_code == 200, updated.text
+
+    data = updated.json()
+
+    assert data["chassisBrandId"] == chassis_id
+    assert data["bodyworkBrandId"] == bodywork_id
+
+    # Los demás campos del vehículo deben conservarse.
+    assert data["model"] == "AK"
+    assert data["capacity"] == 42
+    assert data["templateId"] == template_id
+
+
+def test_deleting_catalog_preserves_bus_brand_names(test_environment):
+    client, engine, group_id, template_id, chassis_id, bodywork_id = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-deletion@example.com",
+        )
+    )
+
+    created = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            template_id,
+            chassisBrandId=chassis_id,
+            bodyworkBrandId=bodywork_id,
+        ),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    data = created.json()
+
+    previous_chassis = data["chassisBrand"]
+    previous_bodywork = data["bodyBrand"]
+
+    # Usamos el servicio existente de Administración.
+    with Session(engine) as db:
+        delete_item(db, ChassisBrand, chassis_id)
+        delete_item(db, BodyworkBrand, bodywork_id)
+
+    listed = client.get(BUSES_URL)
+
+    assert listed.status_code == 200, listed.text
+    assert len(listed.json()) == 1
+
+    bus = listed.json()[0]
+
+    assert bus["chassisBrandId"] is None
+    assert bus["bodyworkBrandId"] is None
+
+    assert bus["chassisBrand"] == previous_chassis
+    assert bus["bodyBrand"] == previous_bodywork
+
+
+def test_legacy_brand_update_clears_catalog_reference(test_environment):
+    client, engine, group_id, template_id, chassis_id, _ = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-compatibility@example.com",
+        )
+    )
+
+    created = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            template_id,
+            chassisBrandId=chassis_id,
+        ),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    updated = client.patch(
+        f"{BUSES_URL}/{created.json()['id']}",
+        json={"brand": "Marca antigua editada"},
+        headers=HEADERS,
+    )
+
+    assert updated.status_code == 200, updated.text
+
+    data = updated.json()
+
+    assert data["brand"] == "Marca antigua editada"
+    assert data["chassisBrand"] == "Marca antigua editada"
+    assert data["chassisBrandId"] is None
+
+
+def test_bus_accepts_long_catalog_names(test_environment):
+    client, engine, group_id, template_id, _, _ = (
+        _catalog_test_context(
+            test_environment,
+            "issue63-long-names@example.com",
+        )
+    )
+
+    chassis_name = "Chasis " + "A" * 80
+    bodywork_name = "Carrocería " + "B" * 125
+
+    with Session(engine) as db:
+        chassis = ChassisBrand(
+            name=chassis_name,
+            normalized_name=chassis_name.casefold(),
+            image_url=None,
+            origin_country=None,
+        )
+
+        bodywork = BodyworkBrand(
+            name=bodywork_name,
+            normalized_name=bodywork_name.casefold(),
+            image_url=None,
+            location=None,
+        )
+
+        db.add_all([chassis, bodywork])
+        db.commit()
+
+        chassis_id = chassis.id
+        bodywork_id = bodywork.id
+
+    created = client.post(
+        BUSES_URL,
+        json=bus_payload(
+            group_id,
+            template_id,
+            brand=chassis_name,
+            chassisBrandId=chassis_id,
+            bodyworkBrandId=bodywork_id,
+        ),
+        headers=HEADERS,
+    )
+
+    assert created.status_code == 201, created.text
+
+    assert created.json()["chassisBrand"] == chassis_name
+    assert created.json()["bodyBrand"] == bodywork_name

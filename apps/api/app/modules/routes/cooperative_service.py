@@ -1,15 +1,21 @@
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.cooperatives.models import Cooperative
+from app.modules.buses.models import BusGroup
 from app.modules.routes.cooperative_schemas import (
     CooperativeRouteCreate,
+    CooperativeRouteUpdate,
     RouteFareSave,
 )
 from app.modules.routes.models import City, Fare, Route, RouteStop, RouteType
 
 
 class CooperativeNotFoundError(Exception):
+    pass
+
+
+class BusGroupNotFoundError(Exception):
     pass
 
 
@@ -29,28 +35,11 @@ def list_cities(db: Session) -> list[City]:
     return list(db.scalars(select(City).order_by(City.name, City.province)).all())
 
 
-def create_city(db: Session, name: str, province: str) -> City:
-    normalized_name = " ".join(name.split())
-    normalized_province = " ".join(province.split())
-    city = db.scalar(
-        select(City).where(
-            func.lower(City.name) == normalized_name.casefold(),
-            func.lower(City.province) == normalized_province.casefold(),
-        )
-    )
-    if city is not None:
-        return city
-
-    city = City(name=normalized_name, province=normalized_province)
-    db.add(city)
-    db.commit()
-    db.refresh(city)
-    return city
-
-
 def _route_read(route: Route) -> dict:
     return {
         "id": route.id,
+        "bus_group_id": route.bus_group_id,
+        "bus_group_name": route.bus_group.name if route.bus_group else None,
         "origin_city_id": route.origin_city_id,
         "origin_city": route.origin_city.name,
         "origin_province": route.origin_city.province,
@@ -58,6 +47,7 @@ def _route_read(route: Route) -> dict:
         "destination_city": route.destination_city.name,
         "destination_province": route.destination_city.province,
         "duration_minutes": route.duration_minutes,
+        "total_distance_km": route.total_distance_km,
         "route_type": route.route_type,
         "is_active": route.is_active,
         "stops": [
@@ -67,6 +57,7 @@ def _route_read(route: Route) -> dict:
                 "province": stop.city.province,
                 "stop_order": stop.stop_order,
                 "minutes_from_origin": stop.minutes_from_origin,
+                "distance_from_origin_km": stop.distance_from_origin_km,
             }
             for stop in route.stops
         ],
@@ -95,6 +86,7 @@ def _route_options() -> tuple:
         selectinload(Route.destination_city),
         selectinload(Route.stops).selectinload(RouteStop.city),
         selectinload(Route.fares),
+        selectinload(Route.bus_group),
     )
 
 
@@ -137,28 +129,45 @@ def create_route(
 ) -> dict:
     if db.get(Cooperative, cooperative_id) is None:
         raise CooperativeNotFoundError
+    group = db.scalar(
+        select(BusGroup).where(
+            BusGroup.id == payload.bus_group_id,
+            BusGroup.cooperative_id == cooperative_id,
+        )
+    )
+    if group is None:
+        raise BusGroupNotFoundError
     city_ids = {
         payload.origin_city_id,
         payload.destination_city_id,
         *(stop.city_id for stop in payload.stops),
     }
     found_city_ids = set(
-        db.scalars(select(City.id).where(City.id.in_(city_ids))).all()
+        db.scalars(
+            select(City.id).where(
+                City.id.in_(city_ids),
+                City.is_catalogued.is_(True),
+                City.canton != "",
+            )
+        ).all()
     )
     if found_city_ids != city_ids:
         raise CityNotFoundError
 
     route = Route(
         cooperative_id=cooperative_id,
+        bus_group_id=group.id,
         origin_city_id=payload.origin_city_id,
         destination_city_id=payload.destination_city_id,
         route_type=RouteType.WITH_STOPS if payload.stops else RouteType.DIRECT,
         duration_minutes=payload.duration_minutes,
+        total_distance_km=payload.total_distance_km,
         stops=[
             RouteStop(
                 city_id=stop.city_id,
                 stop_order=index,
                 minutes_from_origin=stop.minutes_from_origin,
+                distance_from_origin_km=stop.distance_from_origin_km,
             )
             for index, stop in enumerate(payload.stops, start=1)
         ],
@@ -166,6 +175,43 @@ def create_route(
     db.add(route)
     db.commit()
     route = db.scalar(_route_query(route.id, cooperative_id))
+    return _route_read(route)
+
+
+def update_route(
+    db: Session,
+    cooperative_id: int,
+    route_id: int,
+    payload: CooperativeRouteUpdate,
+) -> dict:
+    route = db.scalar(_route_query(route_id, cooperative_id))
+    if route is None:
+        raise RouteNotFoundError
+
+    group = db.scalar(
+        select(BusGroup).where(
+            BusGroup.id == payload.bus_group_id,
+            BusGroup.cooperative_id == cooperative_id,
+        )
+    )
+    if group is None:
+        raise BusGroupNotFoundError
+
+    route.bus_group_id = group.id
+
+    from app.modules.schedules.models import Frequency
+
+    frequencies = db.scalars(
+        select(Frequency).where(
+            Frequency.route_id == route.id,
+            Frequency.cooperative_id == cooperative_id,
+        )
+    ).all()
+    for freq in frequencies:
+        freq.bus_group_id = group.id
+
+    db.commit()
+    route = db.scalar(_route_query(route_id, cooperative_id))
     return _route_read(route)
 
 

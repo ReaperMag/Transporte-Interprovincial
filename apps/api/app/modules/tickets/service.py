@@ -104,6 +104,9 @@ def get_ticket_validity(ticket: Ticket, trip: Trip, route: Route) -> TicketValid
     if ticket.status == TicketStatus.USED:
         return TicketValidity.USED
 
+    if ticket.status == TicketStatus.NO_SHOW:
+        return TicketValidity.EXPIRED
+
     if trip.status in (TripStatus.FINISHED, TripStatus.CANCELLED):
         return TicketValidity.EXPIRED
 
@@ -114,6 +117,9 @@ def get_ticket_validity(ticket: Ticket, trip: Trip, route: Route) -> TicketValid
     )
     if now_local() > as_local(trip.departure_at) + duration:
         return TicketValidity.EXPIRED
+
+    if ticket.status == TicketStatus.REJECTED:
+        return TicketValidity.REJECTED
 
     return TicketValidity.VALID
 
@@ -158,6 +164,13 @@ def get_ticket_reservation(db: Session, ticket: Ticket) -> Reservation | None:
         return None
     seat = db.get(ReservationSeat, ticket.reservation_seat_id)
     return db.get(Reservation, seat.reservation_id)
+
+
+def get_ticket_by_code(db: Session, code: str) -> Ticket:
+    ticket = db.scalar(select(Ticket).where(Ticket.code == code))
+    if ticket is None:
+        raise TicketNotFoundError("Boleto no encontrado.")
+    return ticket
 
 
 def get_ticket(db: Session, ticket_id: int) -> Ticket:
@@ -228,7 +241,11 @@ def change_ticket(
         raise TicketNotFoundError("Boleto no encontrado.")
 
     route = db.get(Route, db.get(Frequency, trip.frequency_id).route_id)
-    if get_ticket_validity(ticket, trip, route) != TicketValidity.VALID:
+    # Un boleto rechazado al abordar también se cambia por uno de la categoría correcta.
+    if get_ticket_validity(ticket, trip, route) not in (
+        TicketValidity.VALID,
+        TicketValidity.REJECTED,
+    ):
         raise TicketConflictError("Solo se pueden cambiar boletos vigentes.")
 
     reservation = get_ticket_reservation(db, ticket)
@@ -241,7 +258,7 @@ def change_ticket(
     if new_seat_id is not None and new_seat_id != seat.id:
         bus = db.get(Bus, trip.bus_id)
         new_seat = db.get(TemplateSeat, new_seat_id)
-        if new_seat is None or new_seat.template_id != bus.template_id:
+        if new_seat is None or new_seat.template_id != (trip.template_id or bus.template_id):
             raise TicketValidationError("El asiento no pertenece al bus de este viaje.")
 
         city_order = get_route_city_order(route)

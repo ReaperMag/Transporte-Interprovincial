@@ -1,22 +1,30 @@
 """
-Vinculación de una cuenta nueva con el pasajero registrado en una venta de
-oficina.
+Vinculación de una cuenta nueva con su cédula.
+
+Al registrarse, la cédula no se asigna a la cuenta: se asigna solo cuando la
+cuenta verifica su correo o restablece su contraseña. Así, un registro que
+nunca se verifica no impide que el dueño real de la cédula se registre.
 
 Cuando el oficinista vende un boleto, la cédula queda registrada en
 passengers sin cuenta. Si esa persona se registra después, puede reclamar
-ese registro para ver sus viajes anteriores. La vinculación se concreta solo
-cuando verifica su correo.
+ese registro para ver sus viajes anteriores, con la misma regla.
 """
 
 import unicodedata
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.models import Account
 from app.modules.notifications.models import NotificationEvent
 from app.modules.notifications.service import notify
 from app.modules.passengers.models import Passenger
+from app.modules.passengers.repository import (
+    create_passenger,
+    get_passenger_by_id_number,
+    get_pending_signup,
+)
 from app.modules.tickets.models import Ticket, TicketStatus
 
 
@@ -71,6 +79,64 @@ def can_claim_passenger(
     return True
 
 
+def link_account_passenger(db: Session, account: Account) -> Passenger | None:
+    """
+    Concreta el pasajero de una cuenta cuando demuestra que controla su
+    correo (al verificarlo o al restablecer la contraseña).
+
+    Es el único punto donde se asigna una cédula a una cuenta después del
+    registro. No confirma la transacción.
+    """
+    if account.pending_passenger_id is not None:
+        return link_pending_passenger(db, account)
+    return link_pending_signup(db, account)
+
+
+def link_pending_signup(db: Session, account: Account) -> Passenger | None:
+    """
+    Asigna la cédula que la cuenta declaró al registrarse y crea su perfil de
+    pasajero. No confirma la transacción.
+
+    La cédula pudo registrarse mientras la cuenta estaba pendiente:
+    - si otra cuenta la verificó primero, se rechaza con el mensaje genérico,
+      sin revelar los datos de esa cuenta;
+    - si se usó en una venta de oficina, se reclama ese registro con las
+      mismas reglas que al registrarse (nombres y correo deben coincidir).
+    """
+    pending = get_pending_signup(db, account.id)
+    if pending is None:
+        return None
+
+    existing = get_passenger_by_id_number(db, pending.id_number)
+    if existing is not None:
+        if not can_claim_passenger(
+            existing,
+            first_name=pending.first_name,
+            last_name=pending.last_name,
+            email=account.email,
+        ):
+            raise PassengerLinkError()
+        db.delete(pending)
+        return _attach_passenger(db, account, existing)
+
+    try:
+        passenger = create_passenger(
+            db,
+            id_number=pending.id_number,
+            first_name=pending.first_name,
+            last_name=pending.last_name,
+            email=account.email,
+            account_id=account.id,
+        )
+    except IntegrityError as error:
+        # Otra cuenta con la misma cédula verificó al mismo tiempo y se
+        # registró primero: la base rechaza el duplicado por la cédula única.
+        raise PassengerLinkError() from error
+    db.delete(pending)
+    db.flush()
+    return passenger
+
+
 def link_pending_passenger(db: Session, account: Account) -> Passenger | None:
     """
     Concreta la vinculación pendiente cuando la cuenta verifica su correo.
@@ -94,10 +160,31 @@ def link_pending_passenger(db: Session, account: Account) -> Passenger | None:
     ):
         raise PassengerLinkError()
 
+    account.pending_passenger_id = None
+    return _attach_passenger(db, account, passenger)
+
+
+def _attach_passenger(db: Session, account: Account, passenger: Passenger) -> Passenger:
+    """
+    Vincula un pasajero existente (sin cuenta) y avisa los viajes que tenía.
+    Conserva sus datos y solo completa el correo si estaba vacío.
+
+    La asignación es condicional (solo si el pasajero sigue sin cuenta) para
+    que dos verificaciones simultáneas no se quiten el vínculo entre sí: si
+    otra cuenta se vinculó después de nuestra lectura, se rechaza.
+    """
+    claimed = db.execute(
+        update(Passenger)
+        .where(Passenger.id == passenger.id, Passenger.account_id.is_(None))
+        .values(account_id=account.id)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        raise PassengerLinkError()
+
     passenger.account_id = account.id
     if not passenger.email:
         passenger.email = account.email
-    account.pending_passenger_id = None
     db.flush()
 
     notify_linked_trips(db, account, passenger)

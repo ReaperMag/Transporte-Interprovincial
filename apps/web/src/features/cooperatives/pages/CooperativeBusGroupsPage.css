@@ -9,7 +9,7 @@
 
 .cooperative-groups__eyebrow {
   margin: 0 0 0.35rem;
-  color: #2563eb;
+  color: var(--coop-primary);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -63,7 +63,9 @@
 
 .cooperative-groups__form-grid {
   display: grid;
-  grid-template-columns: minmax(12rem, 0.8fr) minmax(15rem, 1fr) auto;
+  grid-template-columns:
+    minmax(10rem, 0.8fr) minmax(14rem, 1fr)
+    minmax(8rem, 0.5fr) auto;
   align-items: end;
   gap: 1rem;
   margin-top: 1rem;
@@ -92,8 +94,8 @@
 }
 
 .cooperative-groups input:focus {
-  border-color: #2563eb;
-  outline: 2px solid rgb(37 99 235 / 20%);
+  border-color: var(--coop-primary);
+  outline: 2px solid var(--coop-primary, #0e5a6b);
 }
 
 .cooperative-groups button {
@@ -101,8 +103,8 @@
   border: 0;
   border-radius: 0.45rem;
   padding: 0.55rem 0.9rem;
-  background: #2563eb;
-  color: #fff;
+  background: var(--coop-primary);
+  color: var(--coop-on-primary);
   cursor: pointer;
   font: inherit;
   font-weight: 650;
@@ -136,8 +138,8 @@
   min-height: 1.8rem;
   place-items: center;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--coop-primary, #0e5a6b);
+  color: var(--coop-on-primary, #fff);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -185,8 +187,16 @@
 }
 
 .cooperative-groups__item-details > span {
+  display: block;
   color: #64748b;
   font-size: 0.8rem;
+}
+
+.cooperative-groups__field-help {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .cooperative-groups__actions {
@@ -208,7 +218,9 @@
 .cooperative-groups__edit-form {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(10rem, 0.8fr) minmax(12rem, 1fr) auto;
+  grid-template-columns:
+    minmax(9rem, 0.8fr) minmax(11rem, 1fr)
+    minmax(8rem, 0.5fr) auto;
   align-items: end;
   gap: 0.85rem;
 }

@@ -10,7 +10,11 @@ export function RequireOficinista({ children }: { children: ReactNode }) {
   }
 
   if (!account) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
+  }
+
+  if (account.accountType === 'personal_bus') {
+    return <Navigate to="/personal-bus/viajes" replace />;
   }
 
   if (account.accountType === 'super_admin') {

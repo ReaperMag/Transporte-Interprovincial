@@ -16,7 +16,7 @@ VALID_PROVINCE_CODES = {*range(1, 25), 30}
 
 NAME_PATTERN = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
-PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
+PHONE_PATTERN = re.compile(r"^(?:0|\+593)(?:9\d{8}|[2-7]\d{7})$")
 PLATE_PATTERN = re.compile(r"^[A-Z]{3}-\d{3,4}$")
 
 
@@ -27,7 +27,7 @@ def _strip(value: object) -> object:
 def validate_cedula(value: str) -> str:
     """Valida una cédula ecuatoriana de persona natural con su dígito verificador."""
     if not re.fullmatch(r"\d{10}", value):
-        raise ValueError("La cédula debe tener exactamente 10 números.")
+        raise ValueError("La cédula ecuatoriana debe tener exactamente 10 números.")
 
     province = int(value[:2])
     third_digit = int(value[2])
@@ -75,12 +75,17 @@ def validate_ruc(value: str) -> str:
 
 def validate_phone(value: str) -> str:
     """
-    Acepta solo números, con un + opcional al inicio, de 7 a 15 dígitos.
-    Los espacios y guiones para separar los grupos se permiten y se conservan.
+    Acepta teléfonos de Ecuador: celular de 10 dígitos que empieza con 09 o
+    fijo de 9 dígitos con el código de provincia (02 a 07). También acepta el
+    prefijo +593 en lugar del 0. Los espacios y guiones para separar los
+    grupos se permiten y se conservan.
     """
     compact = re.sub(r"[ -]", "", value)
     if not PHONE_PATTERN.fullmatch(compact):
-        raise ValueError("El teléfono solo puede tener números, de 7 a 15 dígitos.")
+        raise ValueError(
+            "Ingresa un celular de 10 dígitos que empiece con 09 o un teléfono fijo "
+            "de 9 dígitos, por ejemplo 0991234567 o 022345678."
+        )
     return value
 
 
@@ -126,6 +131,23 @@ def validate_digits(value: str) -> str:
     return value
 
 
+def validate_password(value: str) -> str:
+    """Contraseña segura: al menos una mayúscula, una minúscula, un número y un símbolo."""
+    missing = []
+    if not re.search(r"[A-ZÁÉÍÓÚÑ]", value):
+        missing.append("una mayúscula")
+    if not re.search(r"[a-záéíóúñ]", value):
+        missing.append("una minúscula")
+    if not re.search(r"\d", value):
+        missing.append("un número")
+    if not re.search(r"[^\w\s]|_", value):
+        missing.append("un símbolo")
+    if missing:
+        items = missing[0] if len(missing) == 1 else ", ".join(missing[:-1]) + " y " + missing[-1]
+        raise ValueError(f"La contraseña debe tener al menos {items}.")
+    return value
+
+
 Cedula = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_cedula)]
 Ruc = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_ruc)]
 Phone = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_phone)]
@@ -133,6 +155,7 @@ PersonName = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_per
 PlaceName = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_place_name)]
 Plate = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_plate)]
 Digits = Annotated[str, BeforeValidator(_strip), AfterValidator(validate_digits)]
+StrongPassword = Annotated[str, AfterValidator(validate_password)]
 EmailWithDomain = Annotated[
     EmailStr,
     BeforeValidator(_strip),

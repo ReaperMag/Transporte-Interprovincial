@@ -1,3 +1,5 @@
+import type { BusTemplate } from '../../buses/types/busTemplate.types';
+
 export type BusOrigin = 'nacional' | 'importado';
 export type BusStatus = 'operativo' | 'mantenimiento' | 'fuera_de_servicio';
 
@@ -8,6 +10,7 @@ export interface CooperativeBusTemplate {
   hasBathroom: boolean;
   rows: number;
   columns: number;
+  busCount: number;
   seats: Array<{
     id: number;
     number: number;
@@ -15,7 +18,14 @@ export interface CooperativeBusTemplate {
     row: number;
     column: number;
     seatType: 'normal' | 'vip';
+    seatTypeId?: number | null;
   }>;
+}
+
+export interface CooperativeBusTemplateSaveResult {
+  template: CooperativeBusTemplate;
+  copied: boolean;
+  sourceTemplateId: number;
 }
 
 export interface CooperativeBusPhoto {
@@ -31,12 +41,21 @@ export interface CooperativeBus {
   model: string;
   year: number;
   capacity: number;
-  floors: number;
+  floors: 1 | 2;
   origin: BusOrigin;
   status: BusStatus;
   groupId: number;
   groupName: string;
   templateId: number;
+
+  // Issue #63: referencias a los catálogos globales.
+  chassisBrandId: number | null;
+  bodyworkBrandId: number | null;
+
+  // Nombres históricos conservados en el backend.
+  chassisBrand: string;
+  bodyBrand: string;
+
   photos: CooperativeBusPhoto[];
 }
 
@@ -45,9 +64,14 @@ export interface BusInput {
   plate: string;
   brand: string;
   model: string;
+
+  // Opcionales para compatibilidad con otros consumidores.
+  chassisBrandId?: number | null;
+  bodyworkBrandId?: number | null;
+
   year: number;
   capacity: number;
-  floors: 2;
+  floors: 1 | 2;
   origin: BusOrigin;
   status: BusStatus;
   groupId: number;
@@ -57,6 +81,7 @@ export interface BusInput {
 export interface CooperativeBusCreateInput extends Omit<BusInput, 'floors' | 'templateId'> {
   floors: number;
   templateId?: number;
+
   template?: {
     name: string;
     floors: number;
@@ -69,6 +94,7 @@ export interface CooperativeBusCreateInput extends Omit<BusInput, 'floors' | 'te
       row: number;
       column: number;
       seatType: 'normal' | 'vip';
+      seatTypeId?: number | null;
     }>;
   };
 }
@@ -82,7 +108,9 @@ async function errorMessage(response: Response): Promise<string> {
     if (typeof body === 'object' && body !== null && 'detail' in body) {
       const detail = body.detail;
 
-      if (typeof detail === 'string') return detail;
+      if (typeof detail === 'string') {
+        return detail;
+      }
 
       if (Array.isArray(detail)) {
         return detail
@@ -94,7 +122,7 @@ async function errorMessage(response: Response): Promise<string> {
       }
     }
   } catch {
-    // Use the standard message when the server does not return JSON.
+    // Mostrar el mensaje general si no llega JSON válido.
   }
 
   return 'No fue posible completar la operación con los buses.';
@@ -130,9 +158,17 @@ export function getCooperativeBuses(filters?: {
 }): Promise<CooperativeBus[]> {
   const params = new URLSearchParams();
 
-  if (filters?.plate) params.set('plate', filters.plate);
-  if (filters?.groupId) params.set('groupId', String(filters.groupId));
-  if (filters?.status) params.set('status', filters.status);
+  if (filters?.plate) {
+    params.set('plate', filters.plate);
+  }
+
+  if (filters?.groupId) {
+    params.set('groupId', String(filters.groupId));
+  }
+
+  if (filters?.status) {
+    params.set('status', filters.status);
+  }
 
   const query = params.toString();
 
@@ -145,14 +181,25 @@ function busCreatePayload(input: CooperativeBusCreateInput) {
     plate: input.plate,
     brand: input.brand,
     model: input.model,
+
+    // Issue #63: enviar referencias seleccionadas.
+    ...(input.chassisBrandId != null ? { chassisBrandId: input.chassisBrandId } : {}),
+
+    ...(input.bodyworkBrandId != null ? { bodyworkBrandId: input.bodyworkBrandId } : {}),
+
     year: input.year,
     capacity: input.capacity,
     floors: input.floors,
     origin: input.origin,
     status: input.status,
     groupId: input.groupId,
+
+    // Conservar la creación con plantilla nueva
+    // o la reutilización de una plantilla existente.
     ...(input.templateId !== undefined
-      ? { templateId: input.templateId }
+      ? {
+          templateId: input.templateId,
+        }
       : input.template
         ? {
             template: {
@@ -161,13 +208,16 @@ function busCreatePayload(input: CooperativeBusCreateInput) {
               hasBathroom: input.template.hasBathroom,
               rows: input.template.rows,
               columns: input.template.columns,
-              seats: input.template.seats.map(({ number, floor, row, column, seatType }) => ({
-                number,
-                floor,
-                row,
-                column,
-                seatType,
-              })),
+              seats: input.template.seats.map(
+                ({ number, floor, row, column, seatType, seatTypeId }) => ({
+                  number,
+                  floor,
+                  row,
+                  column,
+                  seatType,
+                  ...(seatTypeId != null ? { seatTypeId } : {}),
+                }),
+              ),
             },
           }
         : {}),
@@ -181,14 +231,20 @@ export function createCooperativeBus(
   if (!photos.length) {
     return request<CooperativeBus>(busesUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify(busCreatePayload(input)),
     });
   }
 
   const formData = new FormData();
+
   formData.set('payload', JSON.stringify(busCreatePayload(input)));
-  photos.forEach((photo) => formData.append('photos', photo));
+
+  photos.forEach((photo) => {
+    formData.append('photos', photo);
+  });
 
   return request<CooperativeBus>(`${busesUrl}/with-photos`, {
     method: 'POST',
@@ -200,20 +256,95 @@ export function getCooperativeBusTemplates(): Promise<CooperativeBusTemplate[]> 
   return request<CooperativeBusTemplate[]>(`${busesUrl}/templates`);
 }
 
+// Issue #66: el backend edita la original si está libre o crea
+// una copia cuando ya está asignada a uno o más buses.
+export function saveCooperativeBusTemplate(
+  id: number,
+  input: BusTemplate,
+): Promise<CooperativeBusTemplateSaveResult> {
+  return request<CooperativeBusTemplateSaveResult>(`${busesUrl}/templates/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: input.name.trim(),
+      floors: input.floors,
+      hasBathroom: input.hasBathroom,
+      rows: input.rows,
+      columns: input.columns,
+      seats: input.seats.map(({ number, floor, row, column, seatType, seatTypeId }) => ({
+        number,
+        floor,
+        row,
+        column,
+        seatType,
+        ...(seatTypeId != null ? { seatTypeId } : {}),
+      })),
+    }),
+  });
+}
+
+export interface CooperativeBusTemplateForBusResult extends CooperativeBusTemplateSaveResult {
+  busId: number;
+  busTemplateId: number;
+  capacity: number;
+  floors: 1 | 2;
+}
+
+/** Edita el plano desde el bus y asigna la copia en una sola transacción. */
+export function saveTemplateFromBus(
+  busId: number,
+  input: BusTemplate,
+  capacity: number,
+): Promise<CooperativeBusTemplateForBusResult> {
+  return request<CooperativeBusTemplateForBusResult>(`${busesUrl}/${busId}/template`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      capacity,
+      template: {
+        name: input.name.trim(),
+        floors: input.floors,
+        hasBathroom: input.hasBathroom,
+        rows: input.rows,
+        columns: input.columns,
+        seats: input.seats.map(({ number, floor, row, column, seatType, seatTypeId }) => ({
+          number,
+          floor,
+          row,
+          column,
+          seatType,
+          ...(seatTypeId != null ? { seatTypeId } : {}),
+        })),
+      },
+    }),
+  });
+}
+
 export function updateCooperativeBus(
   id: number,
   input: Partial<BusInput>,
 ): Promise<CooperativeBus> {
   return request<CooperativeBus>(`${busesUrl}/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify(input),
   });
 }
 
-export function addCooperativeBusPhotos(id: number, photos: File[]): Promise<CooperativeBusPhoto[]> {
+export function addCooperativeBusPhotos(
+  id: number,
+  photos: File[],
+): Promise<CooperativeBusPhoto[]> {
   const formData = new FormData();
-  photos.forEach((photo) => formData.append('photos', photo));
+
+  photos.forEach((photo) => {
+    formData.append('photos', photo);
+  });
+
   return request<CooperativeBusPhoto[]>(`${busesUrl}/${id}/photos`, {
     method: 'POST',
     body: formData,
@@ -221,13 +352,17 @@ export function addCooperativeBusPhotos(id: number, photos: File[]): Promise<Coo
 }
 
 export function deleteCooperativeBusPhoto(id: number, photoId: number): Promise<void> {
-  return request<void>(`${busesUrl}/${id}/photos/${photoId}`, { method: 'DELETE' });
+  return request<void>(`${busesUrl}/${id}/photos/${photoId}`, {
+    method: 'DELETE',
+  });
 }
 
 export function updateCooperativeBusStatus(id: number, status: BusStatus): Promise<CooperativeBus> {
   return request<CooperativeBus>(`${busesUrl}/${id}/status`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ status }),
   });
 }

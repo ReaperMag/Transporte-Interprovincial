@@ -17,12 +17,14 @@ from app.modules.schedules.models import (
     RouteSheet,
     RouteSheetBusLocation,
     RouteSheetStatus,
+    route_sheet_standby_buses,
 )
+from app.modules.schedules import rotation
 from app.modules.trips.models import Trip, TripStatus
+from app.modules.trips.itinerary import snapshot_trip_stops
 
 
 LOCAL_TIMEZONE = ZoneInfo("America/Guayaquil")
-BUS_TURNAROUND_MINUTES = 30
 
 
 def _has_full_route_fares(db: Session, route: Route) -> bool:
@@ -160,6 +162,8 @@ def create_frequency(
         raise RouteNotSchedulableError
     if not _has_full_route_fares(db, route):
         raise RouteFareMissingError
+    if route.bus_group_id is not None and route.bus_group_id != group.id:
+        raise RouteAssignedToAnotherGroupError
 
     existing_group_ids = set(
         db.scalars(
@@ -210,131 +214,233 @@ def _as_local(value: datetime) -> datetime:
     return value.astimezone(LOCAL_TIMEZONE)
 
 
-def _schedule_entries(
-    db: Session,
-    cooperative_id: int,
-    bus_ids: set[int],
-    start: datetime,
-    end: datetime,
-    excluded_sheet_id: int | None,
-) -> list[tuple[int, datetime, int, int, int, str]]:
-    statement = (
-        select(Trip)
-        .join(Frequency, Trip.frequency_id == Frequency.id)
-        .join(Route, Frequency.route_id == Route.id)
-        .options(selectinload(Trip.frequency).selectinload(Frequency.route))
-        .where(
-            Trip.cooperative_id == cooperative_id,
-            Trip.bus_id.in_(bus_ids),
-            Trip.status != TripStatus.CANCELLED,
-            Trip.departure_at >= start,
-            Trip.departure_at < end,
-            Route.cooperative_id == cooperative_id,
-        )
-    )
-    if excluded_sheet_id is not None:
-        statement = statement.where(
-            (Trip.route_sheet_id.is_(None))
-            | (Trip.route_sheet_id != excluded_sheet_id)
-        )
-
-    entries = []
-    for trip in db.scalars(statement).all():
-        route = trip.frequency.route
-        if route.duration_minutes is None:
-            raise BusAssignmentError(
-                f"El viaje existente {trip.id} no tiene duración registrada y no se puede validar."
-            )
-        entries.append(
-            (
-                trip.bus_id,
-                _as_local(trip.departure_at),
-                route.duration_minutes,
-                route.origin_city_id,
-                route.destination_city_id,
-                f"viaje {trip.id}",
-            )
-        )
-    return entries
-
-
 def _validate_assignments(
-    db: Session,
-    cooperative_id: int,
-    service_date: date,
     assignments: list[tuple[Frequency, Bus]],
     starting_locations: dict[int, int],
-    excluded_sheet_id: int | None,
 ) -> None:
-    bus_ids = {bus.id for _, bus in assignments}
-    if not bus_ids:
-        return
-    start = _local_datetime(service_date, time.min) - timedelta(days=1)
-    end = _local_datetime(service_date, time.min) + timedelta(days=2)
-    entries = _schedule_entries(
-        db,
-        cooperative_id,
-        bus_ids,
-        start,
-        end,
-        excluded_sheet_id,
-    )
-
+    """Un bus solo puede salir una vez al día y debe empezar en la ciudad de su salida."""
+    seen: set[int] = set()
     for frequency, bus in assignments:
         route = frequency.route
-        if route.duration_minutes is None:
+        if bus.id in seen:
             raise BusAssignmentError(
-                f"La ruta {route.origin_city.name} - {route.destination_city.name} "
-                "necesita una duración para verificar la disponibilidad."
+                f"El bus {bus.number} ya tiene otra frecuencia asignada este día; "
+                "un bus solo puede aparecer una vez al día."
             )
-        entries.append(
-            (
-                bus.id,
-                _local_datetime(service_date, frequency.departure_time),
-                route.duration_minutes,
-                route.origin_city_id,
-                route.destination_city_id,
-                f"{route.origin_city.name} - {route.destination_city.name}",
-            )
-        )
-
-    entries.sort(key=lambda entry: (entry[0], entry[1]))
-    previous_by_bus: dict[int, tuple[int, datetime, int, int, int, str]] = {}
-    first_daily_routes: dict[int, int] = {}
-    for entry in entries:
-        bus_id, departure_at, duration, origin_id, destination_id, label = entry
-        previous = previous_by_bus.get(bus_id)
-        if previous is not None:
-            _, previous_departure, previous_duration, _, previous_destination, previous_label = previous
-            previous_arrival = previous_departure + timedelta(minutes=previous_duration)
-            next_allowed_departure = previous_arrival + timedelta(
-                minutes=BUS_TURNAROUND_MINUTES
-            )
-            bus = next(bus for _, bus in assignments if bus.id == bus_id)
-            if departure_at < next_allowed_departure:
-                raise BusAssignmentError(
-                    f"El bus {bus.number} se cruza entre {previous_label} y {label}; "
-                    f"debe tener {BUS_TURNAROUND_MINUTES} minutos para el cambio de servicio."
-                )
-            if (
-                previous_departure.date() == departure_at.date()
-                and previous_destination != origin_id
-            ):
-                raise BusAssignmentError(
-                    f"El bus {bus.number} termina {previous_label} en otra ciudad; "
-                    f"no puede iniciar {label} desde ese punto."
-                )
-        previous_by_bus[bus_id] = entry
-        if departure_at.date() == service_date:
-            first_daily_routes.setdefault(bus_id, origin_id)
-
-    for bus_id, origin_city_id in first_daily_routes.items():
-        if starting_locations.get(bus_id) != origin_city_id:
-            bus = next(bus for _, bus in assignments if bus.id == bus_id)
+        seen.add(bus.id)
+        if starting_locations.get(bus.id) != route.origin_city_id:
             raise BusAssignmentError(
                 f"Indica la ubicación inicial correcta del bus {bus.number}; "
                 "debe coincidir con la ciudad de salida de su primer servicio."
             )
+
+
+def _ensure_editable_date(service_date: date) -> None:
+    """Solo se pueden modificar hojas desde mañana; hoy y los días pasados quedan fijos."""
+    if service_date <= datetime.now(LOCAL_TIMEZONE).date():
+        raise BusAssignmentError(
+            "No se pueden modificar las hojas de hoy ni de días anteriores."
+        )
+
+
+def _bus_read(bus: Bus) -> dict:
+    return {
+        "id": bus.id,
+        "number": bus.number,
+        "plate": bus.plate,
+        "status": bus.status,
+        "is_active": bus.is_active,
+    }
+
+
+def _can_reassign(db: Session, sheet: RouteSheet) -> bool:
+    if sheet.status != RouteSheetStatus.PUBLISHED or not sheet.trips:
+        return False
+    trip_ids = [trip.id for trip in sheet.trips]
+    has_reservations = db.scalar(
+        select(Reservation.id).where(Reservation.trip_id.in_(trip_ids)).limit(1)
+    )
+    return has_reservations is None and all(
+        trip.status == TripStatus.SCHEDULED
+        and _as_local(trip.departure_at) > datetime.now(LOCAL_TIMEZONE)
+        for trip in sheet.trips
+    )
+
+
+def _sheet_warnings(buses: list[Bus], sheet: RouteSheet | None, rest_count: int) -> list[str]:
+    operational = [
+        bus for bus in buses if bus.is_active and bus.status == BusStatus.OPERATIONAL
+    ]
+    if not operational:
+        return [rotation.NO_OPERATIONAL_BUSES]
+
+    warnings: list[str] = []
+    if rest_count >= len(operational):
+        warnings.append(rotation.REST_COUNT_TOO_HIGH)
+    standby_ids = {bus.id for bus in sheet.standby_buses} if sheet else set()
+    assigned_ids = {
+        trip.bus_id for trip in sheet.trips if trip.bus_id is not None
+    } if sheet else set()
+    if len(standby_ids) < min(max(rest_count, 0), len(operational) - 1):
+        warnings.append(rotation.NO_REST_BUSES)
+    spare_ids = {bus.id for bus in operational} - standby_ids - assigned_ids
+    if len(standby_ids) + len(assigned_ids) >= len(operational) and not spare_ids:
+        warnings.append(rotation.NO_SPARE_BUSES)
+    return warnings
+
+
+def _group_frequency_models(
+    db: Session, cooperative_id: int, bus_group_id: int
+) -> list[Frequency]:
+    statement = (
+        select(Frequency)
+        .join(Route, Frequency.route_id == Route.id)
+        .options(
+            selectinload(Frequency.route).selectinload(Route.origin_city),
+            selectinload(Frequency.route).selectinload(Route.destination_city),
+            selectinload(Frequency.route)
+            .selectinload(Route.stops)
+            .selectinload(RouteStop.city),
+        )
+        .where(
+            Frequency.cooperative_id == cooperative_id,
+            Frequency.bus_group_id == bus_group_id,
+            Frequency.is_active.is_(True),
+            Route.cooperative_id == cooperative_id,
+            Route.is_active.is_(True),
+        )
+        .order_by(Frequency.departure_time, Frequency.id)
+    )
+    return list(db.scalars(statement).all())
+
+
+def _frequency_model_read(frequency: Frequency, bus_id: int | None) -> dict:
+    route = frequency.route
+    return {
+        "frequency_id": frequency.id,
+        "route_id": route.id,
+        "route_name": f"{route.origin_city.name} - {route.destination_city.name}",
+        "departure_time": frequency.departure_time,
+        "duration_minutes": route.duration_minutes,
+        "resolution_number": frequency.resolution_number,
+        "stops": [stop.city.name for stop in sorted(route.stops, key=lambda item: item.stop_order)],
+        "bus_id": bus_id,
+    }
+
+
+def get_route_sheet_auto_plan(
+    db: Session,
+    cooperative_id: int,
+    bus_group_id: int,
+    start_date: date,
+    days: int,
+    force: bool = False,
+) -> list[dict]:
+    group = db.scalar(
+        select(BusGroup).where(
+            BusGroup.id == bus_group_id,
+            BusGroup.cooperative_id == cooperative_id,
+        )
+    )
+    if group is None:
+        raise BusGroupNotFoundError
+
+    period_days = max(1, min(days, 31))
+    service_dates = [start_date + timedelta(days=index) for index in range(period_days)]
+    sheets = db.scalars(
+        select(RouteSheet)
+        .options(
+            selectinload(RouteSheet.trips),
+            selectinload(RouteSheet.standby_buses),
+        )
+        .where(
+            RouteSheet.cooperative_id == cooperative_id,
+            RouteSheet.bus_group_id == bus_group_id,
+            RouteSheet.service_date.in_(service_dates),
+        )
+    ).all()
+    sheets_by_date = {sheet.service_date: sheet for sheet in sheets}
+    frequencies = _group_frequency_models(db, cooperative_id, bus_group_id)
+    frequencies_by_id = {frequency.id: frequency for frequency in frequencies}
+    buses = list(
+        db.scalars(
+            select(Bus)
+            .where(
+                Bus.cooperative_id == cooperative_id,
+                Bus.group_id == bus_group_id,
+            )
+            .order_by(Bus.number, Bus.id)
+        ).all()
+    )
+
+    results: list[dict] = []
+    for service_date in service_dates:
+        sheet = sheets_by_date.get(service_date)
+        has_reservations = False
+        if sheet is not None:
+            trip_ids = [trip.id for trip in sheet.trips]
+            if trip_ids:
+                has_reservations = bool(
+                    db.scalar(
+                        select(Reservation.id)
+                        .where(Reservation.trip_id.in_(trip_ids))
+                        .limit(1)
+                    )
+                )
+
+        is_editable_date = service_date > datetime.now(LOCAL_TIMEZONE).date()
+        if sheet is not None and (not force or has_reservations or not is_editable_date):
+            results.append(
+                get_route_sheet(db, cooperative_id, bus_group_id, service_date)
+            )
+            continue
+
+        if sheet is not None and force and not has_reservations:
+            # Sin esto los viajes quedan huérfanos (route_sheet_id = NULL) y siguen
+            # bloqueando a sus buses en las validaciones de cruce.
+            for trip in list(sheet.trips):
+                db.delete(trip)
+            db.delete(sheet)
+            db.commit()
+            sheet = None
+
+        plan = rotation.build_daily_plan(
+            buses,
+            frequencies,
+            service_date,
+            group.rest_buses_count,
+        )
+        bus_id_by_frequency = {
+            assignment.frequency_id: assignment.bus_id
+            for assignment in plan.assignments
+        }
+        results.append(
+            {
+                "id": sheet.id if sheet else None,
+                "bus_group_id": bus_group_id,
+                "service_date": service_date,
+                "status": sheet.status if sheet else None,
+                "mode": RouteSheetMode.AUTOMATIC,
+                "auto_generated": True,
+                "rest_buses_count": group.rest_buses_count,
+                "can_reassign": False,
+                "frequencies": [
+                    _frequency_model_read(
+                        frequency,
+                        bus_id_by_frequency.get(frequency.id),
+                    )
+                    for frequency in frequencies
+                ],
+                "buses": [_bus_read(bus) for bus in buses],
+                "standby_buses": [_bus_read(bus) for bus in plan.standby_buses],
+                "warnings": plan.warnings,
+                "starting_locations": [
+                    {"bus_id": bus_id, "city_id": city_id}
+                    for bus_id, city_id in plan.starting_locations.items()
+                ],
+            }
+        )
+    return results
 
 
 def get_route_sheet(
@@ -354,7 +460,10 @@ def get_route_sheet(
 
     sheet = db.scalar(
         select(RouteSheet)
-        .options(selectinload(RouteSheet.trips))
+        .options(
+            selectinload(RouteSheet.trips),
+            selectinload(RouteSheet.standby_buses),
+        )
         .where(
             RouteSheet.cooperative_id == cooperative_id,
             RouteSheet.bus_group_id == bus_group_id,
@@ -382,26 +491,16 @@ def get_route_sheet(
         )
         .order_by(Bus.number, Bus.id)
     ).all()
-    can_reassign = False
-    if sheet is not None and sheet.status == RouteSheetStatus.PUBLISHED and sheet.trips:
-        trip_ids = [trip.id for trip in sheet.trips]
-        has_reservations = db.scalar(
-            select(Reservation.id).where(Reservation.trip_id.in_(trip_ids)).limit(1)
-        )
-        can_reassign = (
-            has_reservations is None
-            and all(
-                trip.status == TripStatus.SCHEDULED
-                and _as_local(trip.departure_at) > datetime.now(LOCAL_TIMEZONE)
-                for trip in sheet.trips
-            )
-        )
+    can_reassign = _can_reassign(db, sheet) if sheet is not None else False
 
     return {
         "id": sheet.id if sheet else None,
         "bus_group_id": bus_group_id,
         "service_date": service_date,
         "status": sheet.status if sheet else None,
+        "mode": sheet.mode if sheet else RouteSheetMode.MANUAL,
+        "auto_generated": False,
+        "rest_buses_count": group.rest_buses_count,
         "can_reassign": can_reassign,
         "frequencies": [
             {
@@ -420,16 +519,11 @@ def get_route_sheet(
             }
             for frequency in frequencies
         ],
-        "buses": [
-            {
-                "id": bus.id,
-                "number": bus.number,
-                "plate": bus.plate,
-                "status": bus.status,
-                "is_active": bus.is_active,
-            }
-            for bus in buses
-        ],
+        "buses": [_bus_read(bus) for bus in buses],
+        "standby_buses": (
+            [_bus_read(bus) for bus in sheet.standby_buses] if sheet else []
+        ),
+        "warnings": _sheet_warnings(list(buses), sheet, group.rest_buses_count),
         "starting_locations": [
             {"bus_id": location.bus_id, "city_id": location.city_id}
             for location in starting_locations
@@ -442,6 +536,7 @@ def save_route_sheet(
     cooperative_id: int,
     payload: RouteSheetSave,
 ) -> dict:
+    _ensure_editable_date(payload.service_date)
     group = db.scalar(
         select(BusGroup).where(
             BusGroup.id == payload.bus_group_id,
@@ -453,7 +548,10 @@ def save_route_sheet(
 
     sheet = db.scalar(
         select(RouteSheet)
-        .options(selectinload(RouteSheet.trips))
+        .options(
+            selectinload(RouteSheet.trips),
+            selectinload(RouteSheet.standby_buses),
+        )
         .where(
             RouteSheet.cooperative_id == cooperative_id,
             RouteSheet.bus_group_id == payload.bus_group_id,
@@ -532,6 +630,37 @@ def save_route_sheet(
         buses_by_id[bus.id] = bus
         selected_assignments.append((frequency, bus))
 
+    standby_ids = list(payload.standby_bus_ids)
+    if len(set(standby_ids)) != len(standby_ids):
+        raise BusAssignmentError("No repitas un bus en descanso.")
+    standby_buses: list[Bus] = []
+    for bus_id in standby_ids:
+        bus = db.scalar(
+            select(Bus).where(
+                Bus.id == bus_id,
+                Bus.cooperative_id == cooperative_id,
+                Bus.group_id == payload.bus_group_id,
+            )
+        )
+        if bus is None:
+            raise BusAssignmentError(
+                "El bus en descanso no pertenece al grupo de la hoja."
+            )
+        if bus.status != BusStatus.OPERATIONAL or not bus.is_active:
+            raise BusAssignmentError(
+                f"El bus {bus.number} no está operativo; no puede quedar en descanso."
+            )
+        if bus.id in buses_by_id:
+            raise BusAssignmentError(
+                f"El bus {bus.number} no puede estar asignado y en descanso a la vez."
+            )
+        standby_buses.append(bus)
+
+    if is_published and not _can_reassign(db, sheet):
+        current_standby_ids = {bus.id for bus in sheet.standby_buses}
+        if current_standby_ids != set(standby_ids):
+            raise RouteSheetPublishedError
+
     starting_location_ids = [item.bus_id for item in payload.starting_locations]
     if len(set(starting_location_ids)) != len(starting_location_ids):
         raise BusAssignmentError("No repitas la ubicación inicial de un bus.")
@@ -555,30 +684,38 @@ def save_route_sheet(
     ):
         raise RouteSheetHasReservationsError
 
-    _validate_assignments(
-        db,
-        cooperative_id,
-        payload.service_date,
-        selected_assignments,
-        starting_locations,
-        sheet.id if sheet else None,
-    )
+    _validate_assignments(selected_assignments, starting_locations)
 
     if sheet is None:
         sheet = RouteSheet(
             cooperative_id=cooperative_id,
             bus_group_id=payload.bus_group_id,
             service_date=payload.service_date,
-            mode=RouteSheetMode.MANUAL,
+            mode=payload.mode,
             status=RouteSheetStatus.DRAFT,
         )
         db.add(sheet)
         db.flush()
     elif not is_published:
+        sheet.mode = payload.mode
         for trip in list(sheet.trips):
             db.delete(trip)
             sheet.trips.remove(trip)
         db.flush()
+
+    db.execute(
+        route_sheet_standby_buses.delete().where(
+            route_sheet_standby_buses.c.route_sheet_id == sheet.id
+        )
+    )
+    if standby_buses:
+        db.execute(
+            route_sheet_standby_buses.insert(),
+            [
+                {"route_sheet_id": sheet.id, "bus_id": bus.id}
+                for bus in standby_buses
+            ],
+        )
 
     db.execute(
         RouteSheetBusLocation.__table__.delete().where(
@@ -601,27 +738,14 @@ def save_route_sheet(
             existing_trip = trips_by_frequency.get(frequency.id)
             if existing_trip is not None:
                 existing_trip.bus_id = bus.id
+                existing_trip.template_id = bus.template_id
+                snapshot_trip_stops(db, existing_trip)
             else:
-                db.add(
-                    Trip(
-                        cooperative_id=cooperative_id,
-                        frequency_id=frequency.id,
-                        bus_id=bus.id,
-                        route_sheet_id=sheet.id,
-                        departure_at=_local_datetime(
-                            payload.service_date,
-                            frequency.departure_time,
-                        ),
-                        status=TripStatus.SCHEDULED,
-                    )
-                )
-    else:
-        db.add_all(
-            [
-                Trip(
+                trip = Trip(
                     cooperative_id=cooperative_id,
                     frequency_id=frequency.id,
                     bus_id=bus.id,
+                    template_id=bus.template_id,
                     route_sheet_id=sheet.id,
                     departure_at=_local_datetime(
                         payload.service_date,
@@ -629,9 +753,26 @@ def save_route_sheet(
                     ),
                     status=TripStatus.SCHEDULED,
                 )
-                for frequency, bus in selected_assignments
-            ]
-        )
+                db.add(trip)
+                db.flush()
+                snapshot_trip_stops(db, trip)
+    else:
+        for frequency, bus in selected_assignments:
+            trip = Trip(
+                cooperative_id=cooperative_id,
+                frequency_id=frequency.id,
+                bus_id=bus.id,
+                template_id=bus.template_id,
+                route_sheet_id=sheet.id,
+                departure_at=_local_datetime(
+                    payload.service_date,
+                    frequency.departure_time,
+                ),
+                status=TripStatus.SCHEDULED,
+            )
+            db.add(trip)
+            db.flush()
+            snapshot_trip_stops(db, trip)
     db.commit()
     db.refresh(sheet)
     return get_route_sheet(
@@ -664,6 +805,7 @@ def publish_route_sheet(
             sheet.bus_group_id,
             sheet.service_date,
         )
+    _ensure_editable_date(sheet.service_date)
 
     active_frequency_ids = set(
         db.scalars(
@@ -725,14 +867,7 @@ def publish_route_sheet(
             )
         ).all()
     }
-    _validate_assignments(
-        db,
-        cooperative_id,
-        sheet.service_date,
-        list(assigned_pairs),
-        starting_locations,
-        sheet.id,
-    )
+    _validate_assignments(list(assigned_pairs), starting_locations)
 
     sheet.status = RouteSheetStatus.PUBLISHED
     db.commit()

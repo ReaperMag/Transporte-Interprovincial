@@ -82,6 +82,7 @@ solicitud.
 
 | Método | Ruta | Quién la usa | Operación |
 | --- | --- | --- | --- |
+| `GET` | `/public/trips/{trip_id}/seats` | Público | Mapa de asientos y tarifas del tramo, sin datos de pasajeros |
 | `GET` | `/trips/{trip_id}/seats` | Pasajero y oficinista | Mapa de asientos del viaje con su disponibilidad para un tramo (`origin_city_id` y `destination_city_id`) |
 | `POST` | `/` | Pasajero | Reservar asientos para el pasajero y sus acompañantes |
 | `POST` | `/office` | Oficinista | Reservar asientos en la oficina |
@@ -93,6 +94,8 @@ Reglas principales:
 
 - Solo se reservan viajes programados, con salida futura y de una cooperativa
   activa.
+- La consulta pública es de solo lectura y exige iniciar sesión para reservar;
+  solo muestra viajes activos con hoja publicada cuando exista.
 - En las rutas con paradas, un asiento se ocupa solo en el tramo comprado. Si
   alguien viaja de Quito a Latacunga, el mismo asiento sigue libre de Latacunga
   a Loja. En una ruta directa solo se vende desde la ciudad de origen.
@@ -111,11 +114,9 @@ Reglas principales:
   (oficinista o administrador de la cooperativa) solo vende y gestiona viajes
   de su cooperativa.
 
-Pendiente para otras ramas:
-
-- **Chofer:** la verificación al subir al bus. La categoría declarada queda
-  guardada en cada asiento reservado y en cada boleto para cuando exista ese
-  módulo.
+- Al iniciar el abordaje se cierra la venta del viaje: solo se reservan viajes
+  en estado programado. La verificación de la categoría al subir al bus se
+  describe en «Control del viaje».
 
 ## Acceso administrativo
 
@@ -161,7 +162,8 @@ Reglas principales:
 
 - **Registro:** la cuenta del pasajero queda pendiente y se envía un código de
   6 dígitos. Si el correo falla, la cuenta igual se crea y el pasajero puede
-  pedir otro código.
+  pedir otro código. La cédula no queda asignada hasta verificar el correo
+  (ver «Asignación de la cédula al verificar»).
 - **Login sin verificar:** si la contraseña es correcta pero el pasajero no
   verificó su correo, la API responde `403` con
   `{"code": "email_not_verified", "message": "..."}`. Con una contraseña
@@ -189,6 +191,42 @@ Reglas principales:
   `accounts.is_email_verified` con `DEFAULT 1`. Todas las cuentas que ya
   existían, el `super_admin` y las cooperativas quedan verificadas; solo el
   registro público crea cuentas pendientes.
+
+## Asignación de la cédula al verificar
+
+Una cédula solo queda asignada a una cuenta cuando esa cuenta demuestra que
+controla su correo: al verificarlo o al restablecer la contraseña. Así, un
+registro que nunca se verifica no impide que el dueño real de la cédula se
+registre (issue #92). Es la misma regla de «vincular al verificar» que ya
+usaban las compras en oficina (sección siguiente), aplicada a todos los
+registros.
+
+Reglas principales:
+
+- **Registro con una cédula nueva:** no se crea el pasajero. La cédula, los
+  nombres y los apellidos se guardan en `pending_passenger_signups`, una fila
+  por cuenta. La cédula no es única en esa tabla: varias cuentas sin
+  verificar pueden declarar la misma.
+- **Cédula con cuenta:** si ya hay una cuenta vinculada a la cédula, el
+  registro se rechaza como siempre, con `409` y "La identificación ya tiene
+  un registro previo."
+- **Verificación:** si la cédula sigue libre, se crea el pasajero vinculado a
+  la cuenta con el correo de la cuenta y se borra la fila pendiente. Si
+  mientras tanto la cédula se usó en una venta de oficina, se reclama ese
+  registro con las reglas de la sección siguiente.
+- **Varias cuentas pendientes:** se vincula la primera que verifica. Las
+  demás reciben `409` con el mensaje genérico "Los datos no coinciden con el
+  registro existente de esta identificación. Acércate a una oficina de la
+  cooperativa.", que no revela los datos de la otra cuenta. Se revierte todo:
+  la cuenta no queda verificada y, si era un restablecimiento, la contraseña
+  no cambia.
+- **Verificaciones simultáneas:** la cédula única de `passengers` y una
+  asignación condicional (`account_id` solo se escribe si sigue vacío)
+  garantizan que solo una cuenta se quede con la cédula; la otra recibe el
+  mismo `409`.
+- **Cuentas existentes:** no cambian. Las que ya tenían pasajero lo
+  conservan, aunque no hayan verificado su correo. Al iniciar, la API crea la
+  tabla `pending_passenger_signups` si no existe.
 
 ## Vinculación de pasajeros registrados en oficina
 
@@ -277,6 +315,45 @@ Reglas principales:
 - **Datos de pago:** son de demostración y se configuran en `apps/api/.env`.
   No corresponden a una cuenta real.
 
+## Publicidad de rutas
+
+Las rutas viven bajo `/api/v1`. Cada contratación cubre una ruta de una
+cooperativa. Solo se ofrecen rutas
+activas con viajes futuros que tengan asientos disponibles. La creación calcula
+el importe en el backend, guarda la tarifa diaria aplicada y crea un pago
+pendiente. El pago simulado valida en el backend una Mastercard ficticia y
+activa la publicidad al aprobarse. El número, vencimiento y código de seguridad
+se reciben solo para validar la simulación; no se guardan ni se incluyen en
+respuestas o registros de intentos. No se conecta a una pasarela bancaria.
+
+| Método | Ruta | Quién la usa | Operación |
+| --- | --- | --- | --- |
+| `GET` | `/advertising/daily-rate` | Público | Consultar la tarifa diaria |
+| `GET` | `/cooperatives/me/advertising/slots` | Administrador de cooperativa | Consultar espacios asignados, ocupados y disponibles |
+| `GET` | `/cooperatives/me/advertising/eligible-routes` | Administrador de cooperativa | Consultar rutas elegibles |
+| `POST` | `/cooperatives/me/advertising` | Administrador de cooperativa | Crear una contratación y pago pendiente |
+| `POST` | `/cooperatives/me/advertising/{id}/simulate-payment` | Administrador de cooperativa | Validar una tarjeta de prueba y activar o rechazar el pago |
+| `GET` | `/cooperatives/me/advertising` | Administrador de cooperativa | Consultar sus contrataciones |
+| `GET` | `/cooperatives/me/advertising/{id}` | Administrador de cooperativa | Consultar el estado de una contratación propia |
+| `GET` | `/advertising/active` | Público | Consultar publicidades vigentes para la página principal |
+| `POST` | `/admin/advertising/expire` | Administrador del sistema | Marcar publicidades vencidas; disponible para una tarea periódica |
+| `GET` | `/admin/advertising` | Administrador del sistema | Consultar y filtrar contrataciones, asignaciones e historial de pagos |
+| `PUT` | `/admin/advertising/assignments/{cooperative_id}` | Administrador del sistema | Crear o modificar la asignación de una cooperativa |
+
+Las rutas protegidas se derivan de la cooperativa autenticada. El cuerpo de
+creación solo acepta `routeId`, `durationDays` y `paymentMethod`; la tarifa,
+el importe, las fechas y los estados se determinan en el servidor. La tarifa se
+configura mediante `ADVERTISING_DAILY_RATE` (por defecto `2.00`). Cada
+cooperativa tiene una asignación independiente que solo modifica un
+administrador. Las asignaciones existentes se inicializan con el límite global
+anterior durante la migración; las nuevas cooperativas empiezan con cero espacios.
+Solo las publicidades activas, pagadas y dentro de su vigencia ocupan espacios.
+Reducir una asignación por debajo de la ocupación actual no cancela anuncios ni
+pagos, pero impide nuevas activaciones hasta que queden espacios disponibles. La
+aprobación del pago inicia el periodo por el número exacto de días contratados.
+La interfaz de cooperativa está en `/cooperativa/publicidad` y el historial
+administrativo en `/admin/publicidad`.
+
 ## Notificaciones
 
 Cada cambio en una reserva, un pago o los boletos registra un aviso para el
@@ -349,7 +426,10 @@ cambio de boleto también valida el origen de la solicitud.
 | `GET` | `/reservations/{id}` | Pasajero y oficinista | Boletos vigentes de una reserva |
 | `GET` | `/{id}` | Pasajero y oficinista | Detalle de un boleto con su vigencia |
 | `GET` | `/{id}/qr` | Pasajero y oficinista | Imagen PNG del QR del boleto |
+| `GET` | `/{id}/image` | Pasajero y oficinista | Imagen PNG del boleto completo para guardarla en el celular |
 | `POST` | `/{id}/change` | Oficinista | Cambiar la categoría o el asiento de un boleto |
+| `GET` | `/{id}/wallet/google` | Pasajero | Enlace para guardar el boleto en Google Wallet |
+| `GET` | `/wallet/google/{código}` | Enlace del correo, sin sesión | Redirige a Google Wallet con el boleto |
 
 Reglas principales:
 
@@ -368,6 +448,122 @@ Reglas principales:
   devolución. El asiento nuevo debe estar libre en el tramo del pasajero.
 - **Privacidad:** cada boleto lo ven quien lo compró, el pasajero a cuyo
   nombre está y el personal de oficina de la cooperativa del viaje.
+- **Descarga:** un boleto vigente se descarga como imagen con la ruta, la
+  salida, el pasajero, el asiento y el QR. Así se guarda en la galería y se
+  muestra al abordar sin internet, en cualquier celular. La imagen usa la
+  fuente DejaVu Sans incluida en `app/modules/tickets/fonts`, para que las
+  tildes y la ñ se vean igual en cualquier servidor.
+
+### Google Wallet
+
+El pasajero guarda un boleto vigente en Google Wallet desde «Mis boletos» o
+desde el botón del correo de la compra. El botón del correo apunta a
+`/api/v1/tickets/wallet/google/{código}`, que genera en ese momento el enlace
+firmado de Google y redirige, porque ese enlace vence a los 10 minutos. El
+código es el mismo del QR, así que solo lo tiene quien recibió el boleto. La
+clase del pase viaja dentro del enlace, por lo que no hay que crearla a mano.
+
+Configuración, una sola vez:
+
+1. En Google Cloud, crear un proyecto, habilitar **Google Wallet API** y crear
+   una cuenta de servicio sin roles. En **Claves**, crear una clave JSON y
+   guardarla fuera del repositorio.
+2. En la [Google Pay & Wallet Console](https://pay.google.com/business/console),
+   entrar a **API de Google Wallet** con **Build your first pass** y aceptar
+   los términos. Ahí aparece el **ID de la entidad emisora**.
+3. En **Usuarios** de esa consola, invitar el correo de la cuenta de servicio
+   con el rol **Desarrollador**.
+4. En `apps/api/.env`, llenar `GOOGLE_WALLET_ISSUER_ID` con el ID de la entidad
+   emisora y `GOOGLE_WALLET_PRIVATE_KEY_PATH` con la ruta del JSON. El correo de
+   la cuenta de servicio se toma del mismo archivo.
+
+Mientras la cuenta del emisor esté en modo demo, solo pueden guardar el pase
+las cuentas de Google con rol en la consola o agregadas como cuentas de prueba,
+y Google le pone «[TEST ONLY]» al título. Para que lo guarde cualquier persona
+hay que pedir el acceso de publicación en la consola.
+
+Para probar el botón del correo desde el celular, `PUBLIC_APP_URL` debe ser una
+dirección que el celular alcance, por ejemplo la que muestra `pnpm dev:movil`.
+
+## Reportes de viaje
+
+El reporte de un viaje está disponible desde que empieza su abordaje. Muestra
+la ruta y el bus, el personal que inició el abordaje, el viaje y la llegada,
+los horarios programado y real con la duración, los pasajeros (boletos
+vendidos, abordaron, no se presentaron y rechazados por categoría), las ventas
+a bordo con quién las cobró, el total recaudado en línea, en oficina y a bordo,
+y los problemas reportados. No cuenta los boletos cancelados.
+
+- Personal del bus, solo para su bus asignado:
+  - `GET /api/v1/bus-staff/trips/{id}/report` y `GET .../report/pdf`.
+  - `GET /api/v1/bus-staff/history`: viajes del bus del más reciente al más
+    antiguo, con un resumen de cada uno.
+- Administrador y oficinista de la cooperativa, para todos sus buses:
+  - `GET /api/v1/cooperatives/me/trips/{id}/report` y `GET .../report/pdf`.
+  - `GET /api/v1/cooperatives/me/buses/{busId}/history`.
+
+El PDF se genera en el servidor con `fpdf2`.
+
+## Control del viaje
+
+El personal del bus controla los viajes de su bus
+asignado desde `/api/v1/bus-staff/trips`:
+
+- `GET /api/v1/bus-staff/trips` lista los viajes programados desde un día antes
+  y los que están en abordaje o en curso. `GET /{id}` muestra los pasajeros con
+  su estado, las paradas intermedias en orden y los problemas reportados.
+- `POST /{id}/boarding` inicia el abordaje desde 30 minutos antes de la salida.
+  Un bus solo puede tener un viaje en abordaje o en curso. Al iniciarlo se
+  cierra la venta y se cancelan las reservas sin pagar o con el comprobante en
+  revisión; cada pasajero recibe un aviso y, si ya había subido el comprobante,
+  se le indica que vaya a la oficina.
+- `POST /{id}/tickets/validate` recibe el código del QR o el escrito a mano.
+  Un boleto de tarifa normal queda usado. Uno con descuento devuelve
+  `needs_category_check` y el personal revisa la cédula o el carné:
+  - `POST /{id}/tickets/{ticketId}/confirm-category`: la persona sube.
+  - `POST /{id}/tickets/{ticketId}/reject-category`: el boleto queda
+    rechazado, la persona no sube y recibe el aviso de cambiarlo en la oficina
+    por uno de su categoría con `POST /api/v1/tickets/{id}/change`.
+- `POST /{id}/start` pone el viaje en curso. Los boletos de quienes no
+  abordaron, incluidos los rechazados, quedan como `no_show` y sus asientos se
+  liberan.
+- `POST /{id}/stops/arrival` registra la llegada a la siguiente parada
+  intermedia del recorrido. Recibe `expectedNextStopOrder` como precondición
+  para evitar que una solicitud repetida avance dos paradas; el servidor
+  determina la parada pendiente y guarda la hora y el personal autenticado.
+  Solo está disponible mientras el viaje está en curso. El itinerario de cada
+  viaje conserva una instantánea del orden de paradas para que cambios
+  posteriores en la ruta no alteren su historial.
+- `POST /{id}/finish` finaliza el viaje en curso con su hora de llegada.
+- `POST /{id}/problems` reporta un problema con un comentario y un tipo
+  opcional (`delay`, `mechanical` u `other`). Los oficinistas de la cooperativa
+  reciben una notificación y un correo, ven los problemas en
+  `GET /api/v1/cooperatives/me/trip-problems` y los marcan como atendidos con
+  `POST /api/v1/cooperatives/me/trip-problems/{id}/resolve`.
+
+Cada acción guarda qué persona la hizo. Por ahora se asume que todos los
+pasajeros suben en el terminal de origen.
+
+### Venta a bordo
+
+Con el viaje en curso, el personal del bus vende pasajes a quienes suben en
+la vía, solo en efectivo:
+
+- `GET /api/v1/bus-staff/trips/{id}/onboard-sales/options` muestra las paradas
+  registradas de la ruta, los asientos libres del tramo y la tarifa sugerida
+  de cada asiento. El tramo se indica con `originCityId` y `destinationCityId`;
+  si no se envía, se usa el recorrido completo.
+- `POST /api/v1/bus-staff/trips/{id}/onboard-sales` registra la venta con los
+  datos del pasajero, el asiento, las paradas registradas más cercanas a donde
+  subió y a donde va, y la descripción de esos lugares. Si no se envía
+  `price`, se cobra la tarifa del tramo con el descuento de la categoría; si el
+  tramo no tiene tarifa, el precio es obligatorio. El boleto queda usado, con
+  canal `on_board` y la persona que lo vendió.
+- `GET /api/v1/bus-staff/trips/{id}/onboard-sales` lista las ventas a bordo
+  del viaje con el total cobrado.
+
+Se pueden vender los asientos libres del tramo, incluidos los que se
+liberaron porque el pasajero no abordó.
 
 ## Búsqueda de viajes
 
@@ -375,6 +571,50 @@ Reglas principales:
 Sin filtros devuelve todos los disponibles. Los filtros `origin_city_id`,
 `destination_city_id` y `travel_date` son opcionales y cada uno reduce los
 resultados; si se envían origen y destino, deben ser ciudades distintas.
+
+`GET /api/v1/trips/public/search` es la búsqueda sin iniciar sesión. Acepta
+`origin_city_id`, `destination_city_id` y `travel_date`:
+
+- Con `travel_date` devuelve solo los viajes de ese día.
+- Sin `travel_date` devuelve los de hoy y los seis días siguientes, como antes.
+- Las salidas de hoy que ya pasaron se incluyen con `isPast: true`, para
+  mostrarlas bloqueadas.
+
+`travel_date` usa el formato `AAAA-MM-DD` y se interpreta en la hora de
+Ecuador. En ambas búsquedas debe estar entre hoy y hoy +
+`MAX_SEARCH_DAYS_AHEAD` (90 días, en `app/modules/trips/service.py`); fuera de
+ese rango, o con un formato inválido, la respuesta es `422`. Antes,
+`/trips/search` devolvía una lista vacía con fechas pasadas.
+
+Un día sin hoja de ruta publicada devuelve `200` con una lista vacía.
+
+| Petición | Respuesta |
+| --- | --- |
+| `GET /trips/public/search?travel_date=2026-12-11` | Viajes del 11 de diciembre de 2026 |
+| `GET /trips/public/search` | Viajes de hoy a hoy + 6 días |
+| `GET /trips/public/search?travel_date=<ayer>` | `422` «No se pueden buscar viajes en fechas pasadas.» |
+| `GET /trips/search?travel_date=<hoy + 91>` | `422` «Solo se pueden buscar viajes hasta 90 días a partir de hoy.» |
+
+## Catálogo de chasis y carrocerías
+
+El administrador gestiona las marcas de chasis y de carrocería en
+`/api/v1/admin/vehicle-catalog` (`/chassis` y `/bodyworks`). Al iniciar, la API
+carga las marcas precargadas de `app/modules/vehicle_catalog/catalog_data.py` que
+falten.
+
+Las marcas de carrocería se guardan **solo con el nombre de la marca**, sin la
+palabra «Carrocerías» (por ejemplo, «Cepeda»):
+
+- Al crear o editar una marca de carrocería, la API quita «Carrocerías» del inicio
+  (plural, sin distinguir mayúsculas ni tildes). El singular «Carrocería» no se
+  toca. Si el nombre queda vacío, la respuesta es `422`.
+- Al iniciar, `normalize_bodywork_brand_names` corrige las marcas ya guardadas
+  antes de cargar el catálogo, para no crear duplicados. Si no existe otra marca
+  con el nombre limpio, renombra la marca y conserva su `id`, así que los buses
+  siguen vinculados. Si ya existe, le pasa los buses y elimina la marca con el
+  prefijo. También actualiza el nombre histórico del bus (`body_brand`) cuando
+  coincide exactamente con el nombre anterior. Se puede ejecutar varias veces sin
+  efectos adicionales.
 
 ## Validación de datos
 

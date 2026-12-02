@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 
 import {
   getPassengerProfile,
@@ -164,7 +163,6 @@ export function PassengerProfilePage() {
   return (
     <section className="passenger-profile">
       <header className="passenger-profile__header">
-        <Link to="/pasajero">← Volver al inicio</Link>
         <h1>Mi perfil</h1>
         <p>
           Consulta y actualiza tu información personal. Solo se guardarán los datos que modifiques.
@@ -285,13 +283,7 @@ export function PassengerProfilePage() {
           </div>
         </div>
 
-        <div className="passenger-profile__card">
-          <h2>Guardar información</h2>
-          <p className="passenger-profile__description">
-            No necesitas modificar todos los campos. Solo se enviarán los valores que hayan
-            cambiado.
-          </p>
-
+        <div className="passenger-profile__actions">
           {error && (
             <p className="passenger-profile__error" role="alert">
               {error}

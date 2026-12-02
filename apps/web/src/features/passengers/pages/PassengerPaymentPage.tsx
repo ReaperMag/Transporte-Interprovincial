@@ -10,6 +10,7 @@ import {
   type PaymentInfo,
   type PaymentRead,
 } from '../services/payment.service';
+import { ReservationPriceBreakdown } from '../components/ReservationPriceBreakdown';
 import './PassengerTripSearchPage.css';
 
 function formatMoney(value: string | number): string {
@@ -39,6 +40,8 @@ function getPaymentStatusLabel(status: string, hasReceipt: boolean): string {
       return 'Aprobado';
     case 'rejected':
       return 'Rechazado';
+    case 'expired':
+      return 'Sin revisar a tiempo';
     default:
       return status;
   }
@@ -370,14 +373,11 @@ export function PassengerPaymentPage() {
               <strong>Salida:</strong> {formatDate(reservation.departureAt)}
             </p>
 
-            <p>
-              <strong>Asientos:</strong>{' '}
-              {reservation.seats.map((seat) => seat.seatNumber).join(', ')}
-            </p>
-
-            <p>
-              <strong>Total a pagar:</strong> {formatMoney(reservation.total)}
-            </p>
+            <ReservationPriceBreakdown
+              seats={reservation.seats}
+              total={reservation.total}
+              totalLabel="Total a pagar"
+            />
 
             {reservation.status === 'pending_payment' && reservation.expiresAt && (
               <p>

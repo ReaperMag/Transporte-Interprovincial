@@ -46,7 +46,6 @@ export function ForgotPasswordPage() {
       title="¿Olvidaste tu contraseña?"
       description="Ingresa el correo de tu cuenta y te enviaremos un código para crear una nueva contraseña."
       kicker="Recuperar acceso"
-      heading="Vuelve a tu cuenta en pocos pasos."
     >
       {sentMessage ? (
         <div className="login-form">

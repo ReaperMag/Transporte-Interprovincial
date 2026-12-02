@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
-import { emailError, onlyDigits } from '../../../shared/utils/validation';
+import { emailError, onlyDigits, passwordError } from '../../../shared/utils/validation';
+import { PasswordChecklist } from '../../../shared/components/PasswordChecklist';
 import { AuthPageLayout } from '../components/AuthPageLayout';
 import { RESEND_COOLDOWN_SECONDS, useCooldown } from '../hooks/useCooldown';
 import { AuthApiError } from '../services/authApi';
@@ -14,7 +15,6 @@ export interface ResetPasswordLocationState {
 }
 
 // Misma política de contraseñas que el registro.
-const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -41,9 +41,8 @@ export function ResetPasswordPage() {
     const invalidEmail = emailError(email);
     if (invalidEmail) return invalidEmail;
     if (code.length !== 6) return 'El código debe tener 6 dígitos.';
-    if (password.length < PASSWORD_MIN_LENGTH) {
-      return `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
-    }
+    const invalidPassword = passwordError(password);
+    if (invalidPassword) return invalidPassword;
     if (password.length > PASSWORD_MAX_LENGTH) {
       return `La contraseña no puede superar ${PASSWORD_MAX_LENGTH} caracteres.`;
     }
@@ -103,7 +102,6 @@ export function ResetPasswordPage() {
       title="Nueva contraseña"
       description="Ingresa el código que enviamos a tu correo y elige una nueva contraseña."
       kicker="Recuperar acceso"
-      heading="Vuelve a tu cuenta en pocos pasos."
     >
       {successMessage ? (
         <div className="login-form">
@@ -169,8 +167,9 @@ export function ResetPasswordPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Mínimo 8 caracteres"
+                placeholder="Crea una contraseña segura"
                 autoComplete="new-password"
+                aria-describedby="reset-password-requirements"
                 maxLength={PASSWORD_MAX_LENGTH}
                 required
                 disabled={isLoading}
@@ -186,6 +185,7 @@ export function ResetPasswordPage() {
                 {showPassword ? 'Ocultar' : 'Mostrar'}
               </button>
             </div>
+            <PasswordChecklist id="reset-password-requirements" password={password} />
           </div>
 
           <div className="login-form__field">

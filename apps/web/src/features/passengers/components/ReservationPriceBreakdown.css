@@ -1,0 +1,121 @@
+/* Desglose del precio de una reserva (issue #122) */
+.reservation-price-breakdown {
+  display: grid;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.reservation-price-breakdown__seats {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reservation-price-breakdown__seat {
+  padding: 10px 12px;
+  border: 1px solid #e0ddd7;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.reservation-price-breakdown__seat-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reservation-price-breakdown__seat-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reservation-price-breakdown__seat-info span {
+  color: #55626d;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.reservation-price-breakdown__price {
+  flex: 0 0 auto;
+  color: #14212b;
+}
+
+.reservation-price-breakdown__details,
+.reservation-price-breakdown__totals {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.reservation-price-breakdown__details {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e6e3dd;
+  font-size: 0.84rem;
+}
+
+.reservation-price-breakdown__details div,
+.reservation-price-breakdown__totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reservation-price-breakdown dt {
+  color: #55626d;
+}
+
+.reservation-price-breakdown dd {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #14212b;
+  text-align: right;
+}
+
+.reservation-price-breakdown__discount dt,
+.reservation-price-breakdown__discount dd {
+  color: #137333;
+  font-weight: 600;
+}
+
+.reservation-price-breakdown__totals {
+  padding-top: 8px;
+  border-top: 1px solid #e0ddd7;
+}
+
+.reservation-price-breakdown__total dt,
+.reservation-price-breakdown__total dd {
+  color: #14212b;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* Separa el desglose del contenido que le sigue (por ejemplo, «Volver a las rutas») */
+.reservation-price-breakdown {
+  margin-bottom: 16px;
+}
+
+/* Celular */
+@media (max-width: 480px) {
+  .reservation-price-breakdown__seat {
+    padding: 10px;
+  }
+
+  .reservation-price-breakdown__details,
+  .reservation-price-breakdown__totals {
+    font-size: 0.82rem;
+  }
+}
+
+/* Pantallas muy angostas: el precio del asiento baja debajo del nombre */
+@media (max-width: 360px) {
+  .reservation-price-breakdown__seat-header {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
