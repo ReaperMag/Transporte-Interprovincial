@@ -28,6 +28,7 @@ MODEL_MODULES = (
     "app.modules.tickets.models",
     "app.modules.notifications.models",
     "app.modules.login_attempts.models",
+    "app.modules.advertising.models",
 )
 
 _is_sqlite = settings.database_url.startswith("sqlite")
@@ -139,6 +140,9 @@ def init_db() -> None:
                 connection.execute(
                     text(f"ALTER TABLE trip_stops ADD COLUMN {column_name} {column_type}")
                 )
+    from app.modules.advertising.schema import ensure_cooperative_advertising_assignments
+
+    ensure_cooperative_advertising_assignments(engine)
     # Issue #66: guardar la plantilla usada por cada viaje, independiente
     # de posibles cambios posteriores en el bus. Migración aditiva.
     trip_columns = {column["name"] for column in inspect(engine).get_columns("trips")}

@@ -14,6 +14,7 @@ import { CooperativeOfficeUsersPage } from '../../features/cooperatives/pages/Co
 import { CooperativeBusStaffPage } from '../../features/cooperatives/pages/CooperativeBusStaffPage';
 import { CooperativeBusHistoryPage } from '../../features/reports/pages/CooperativeBusHistoryPage';
 import { CooperativeTripReportPage } from '../../features/reports/pages/TripReportPage';
+import { CooperativeAdvertisingPage } from '../../features/cooperatives/pages/CooperativeAdvertisingPage';
 
 export const cooperativeRoutes = (
   <Route
@@ -35,6 +36,7 @@ export const cooperativeRoutes = (
     <Route path="oficinistas" element={<CooperativeOfficeUsersPage />} />
     <Route path="personal-bus" element={<CooperativeBusStaffPage />} />
     <Route path="reportes" element={<CooperativeBusHistoryPage />} />
+    <Route path="publicidad" element={<CooperativeAdvertisingPage />} />
     <Route path="reportes/viajes/:tripId" element={<CooperativeTripReportPage />} />
   </Route>
 );
