@@ -56,7 +56,7 @@ export function PassengerDashboardPage({ isPublic = false }: { isPublic?: boolea
             : `¡Bienvenido${fullName ? `, ${fullName}` : ''}!`}
         </h1>
         <p>
-          Consulta rutas, horarios y tarifas para los <strong>próximos 7 días</strong>.{' '}
+          Consulta rutas, horarios y tarifas en la <strong>fecha que elijas</strong>.{' '}
           {isPublic
             ? 'Encuentra tu viaje e inicia sesión o crea una cuenta para reservar tu asiento.'
             : 'Adquiere tus boletos con selección de asiento en tiempo real.'}

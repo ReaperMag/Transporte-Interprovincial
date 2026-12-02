@@ -171,8 +171,8 @@ Buscar viaje → Seleccionar asientos → Crear reserva → Registrar comprobant
 
 Un visitante no registrado puede buscar viajes directamente en la página principal (`/`), debajo de la presentación del sistema, sin abrir otra pestaña ni iniciar sesión:
 
-1. Elige el origen y el destino (provincia, cantón y localidad) y el día del viaje en las pestañas de los próximos 7 días.
-2. Los resultados aparecen en la misma página, con horario, duración, disponibilidad y tarifas.
+1. Elige el origen y el destino (provincia, cantón y localidad) y la fecha del viaje en el calendario. Se puede elegir cualquier día entre hoy y los próximos 90 días; los botones ‹ › avanzan de un día en un día.
+2. Los resultados de esa fecha aparecen en la misma página, con horario, duración, disponibilidad y tarifas. Si ese día no hay viajes publicados, se muestra un aviso para probar otra fecha.
 3. «Ver asientos y tarifas» muestra la distribución del bus sin iniciar sesión.
 4. «Reservar» pide iniciar sesión. Al ingresar, el pasajero vuelve a la selección de asientos de ese viaje. Si ya tiene sesión, entra directo. Quien no tiene cuenta puede crearla desde la vista de asientos o desde el menú.
 
@@ -182,7 +182,7 @@ Un visitante no registrado puede buscar viajes directamente en la página princi
 | `/viajes` | Ruta anterior de búsqueda; redirige a `/#buscar` |
 | `/viajes/:tripId/asientos` | Vista previa de asientos y tarifas sin iniciar sesión |
 
-La búsqueda pública usa `GET /api/v1/trips/public/cities` y `GET /api/v1/trips/public/search`, que no requieren autenticación.
+La búsqueda pública usa `GET /api/v1/trips/public/cities` y `GET /api/v1/trips/public/search?travel_date=AAAA-MM-DD`, que no requieren autenticación. El pasajero registrado usa el mismo calendario en su panel (`/pasajero`). Los detalles del parámetro de fecha están en la sección «Búsqueda de viajes» de `apps/api/README.md`.
 
 **Verificaciones realizadas:** TypeScript, ESLint, compilación de producción y pruebas manuales de navegación en Inicio, Buscar viajes, Mis reservas, Mis boletos y Mi perfil.
 

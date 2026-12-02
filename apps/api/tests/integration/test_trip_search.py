@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta
 
-from app.modules.trips.service import ECUADOR_TIMEZONE
+from sqlalchemy.orm import Session
+
+from app.modules.trips.models import Trip
+from app.modules.trips.service import ECUADOR_TIMEZONE, MAX_SEARCH_DAYS_AHEAD
 from test_reservations import ORIGIN, login, passenger, reservation_payload, scenario  # noqa: F401
 
 
@@ -76,3 +79,76 @@ def test_origin_and_destination_must_be_different(scenario):
     )
 
     assert response.status_code == 422
+
+
+PUBLIC_SEARCH_URL = "/api/v1/trips/public/search"
+
+
+def ecuador_date(days_from_today: int) -> str:
+    return (datetime.now(ECUADOR_TIMEZONE) + timedelta(days=days_from_today)).date().isoformat()
+
+
+def test_public_search_returns_only_trips_of_the_requested_date(scenario):
+    client, _, data = scenario
+
+    def found(travel_date: str) -> list[int]:
+        response = client.get(PUBLIC_SEARCH_URL, params={"travel_date": travel_date})
+        assert response.status_code == 200, response.text
+        return [trip["tripId"] for trip in response.json()]
+
+    # El viaje del escenario sale mañana: no debe aparecer al pedir pasado mañana.
+    assert found(ecuador_date(1)) == [data["trip_id"]]
+    assert found(ecuador_date(2)) == []
+
+
+def test_search_rejects_past_dates_and_dates_beyond_the_limit(scenario):
+    client, _, _ = scenario
+
+    def public_status(travel_date: str) -> int:
+        return client.get(PUBLIC_SEARCH_URL, params={"travel_date": travel_date}).status_code
+
+    assert public_status(ecuador_date(-1)) == 422
+    assert public_status(ecuador_date(MAX_SEARCH_DAYS_AHEAD + 1)) == 422
+    assert public_status("2026-13-40") == 422
+    assert public_status(ecuador_date(0)) == 200
+    assert public_status(ecuador_date(MAX_SEARCH_DAYS_AHEAD)) == 200
+
+    login(client, "ana@example.com")
+    past = client.get(SEARCH_URL, params={"travel_date": ecuador_date(-1)})
+    assert past.status_code == 422
+    assert past.json()["detail"] == "No se pueden buscar viajes en fechas pasadas."
+    assert client.get(
+        SEARCH_URL, params={"travel_date": ecuador_date(MAX_SEARCH_DAYS_AHEAD + 1)}
+    ).status_code == 422
+    assert client.get(
+        SEARCH_URL, params={"travel_date": ecuador_date(MAX_SEARCH_DAYS_AHEAD)}
+    ).status_code == 200
+
+
+def test_search_by_date_finds_trips_more_than_seven_days_ahead(scenario):
+    client, engine, data = scenario
+    with Session(engine) as db:
+        trip = db.get(Trip, data["trip_id"])
+        trip.departure_at = trip.departure_at + timedelta(days=9)
+        db.commit()
+    travel_date = ecuador_date(10)
+
+    public = client.get(PUBLIC_SEARCH_URL, params={"travel_date": travel_date})
+    assert public.status_code == 200, public.text
+    assert [trip["tripId"] for trip in public.json()] == [data["trip_id"]]
+    # Sin fecha se mantiene la ventana de los próximos 7 días.
+    assert client.get(PUBLIC_SEARCH_URL).json() == []
+
+    login(client, "ana@example.com")
+    passenger_search = client.get(SEARCH_URL, params={"travel_date": travel_date})
+    assert passenger_search.status_code == 200, passenger_search.text
+    assert [trip["tripId"] for trip in passenger_search.json()] == [data["trip_id"]]
+
+
+def test_public_search_without_date_keeps_the_seven_day_window(scenario):
+    client, _, data = scenario
+
+    response = client.get(PUBLIC_SEARCH_URL)
+
+    assert response.status_code == 200, response.text
+    assert [trip["tripId"] for trip in response.json()] == [data["trip_id"]]

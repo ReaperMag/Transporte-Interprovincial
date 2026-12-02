@@ -15,11 +15,8 @@ import {
 } from '../services/trip.service';
 import '../pages/PassengerDashboardPage.css';
 
-interface DayTab {
-  dateString: string;
-  dayName: string;
-  formattedDate: string;
-}
+/** Máximo de días hacia adelante que acepta la búsqueda (igual que MAX_SEARCH_DAYS_AHEAD en la API). */
+const MAX_SEARCH_DAYS_AHEAD = 90;
 
 function getEcuadorDateString(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -36,39 +33,22 @@ function getEcuadorDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function generateNextSevenDays(): DayTab[] {
-  const days: DayTab[] = [];
-  const now = new Date();
+/** Suma días a una fecha AAAA-MM-DD sin depender de la zona horaria del navegador. */
+function addDaysToDateString(dateString: string, days: number): string {
+  const date = new Date(`${dateString}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
 
-  for (let i = 0; i < 7; i++) {
-    const target = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-    const dateString = getEcuadorDateString(target);
-
-    let dayName: string;
-    if (i === 0) dayName = 'Hoy';
-    else if (i === 1) dayName = 'Mañana';
-    else {
-      const name = target.toLocaleDateString('es-EC', {
-        weekday: 'short',
-        timeZone: 'America/Guayaquil',
-      });
-      dayName = name.charAt(0).toUpperCase() + name.slice(1);
-    }
-
-    const formattedDate = target.toLocaleDateString('es-EC', {
-      day: '2-digit',
-      month: 'short',
-      timeZone: 'America/Guayaquil',
-    });
-
-    days.push({
-      dateString,
-      dayName,
-      formattedDate,
-    });
-  }
-
-  return days;
+/** Ej.: «martes, 2 de diciembre de 2026». */
+function formatLongDate(dateString: string): string {
+  return new Intl.DateTimeFormat('es-EC', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${dateString}T12:00:00Z`));
 }
 
 function formatDeparture(value: string): string {
@@ -144,10 +124,11 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
   const [citiesError, setCitiesError] = useState<string | null>(null);
   const [tripsError, setTripsError] = useState<string | null>(null);
 
-  const nextSevenDays = useMemo(() => generateNextSevenDays(), []);
-  const [selectedDay, setSelectedDay] = useState<string>(() =>
-    isPublic ? '' : (nextSevenDays[0]?.dateString ?? ''),
-  );
+  const today = useMemo(() => getEcuadorDateString(new Date()), []);
+  const maxDate = useMemo(() => addDaysToDateString(today, MAX_SEARCH_DAYS_AHEAD), [today]);
+  const [selectedDate, setSelectedDate] = useState(today);
+  // El campo de fecha permite escribir a mano: solo se consulta si la fecha está en el rango.
+  const isDateInRange = selectedDate >= today && selectedDate <= maxDate;
   const [originCityId, setOriginCityId] = useState('');
   const [destinationCityId, setDestinationCityId] = useState('');
   const [originProvince, setOriginProvince] = useState('');
@@ -217,22 +198,19 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
     };
   }, [isPublic]);
 
-  // Cargar viajes de los siguientes 7 días (incluyendo salidas del día para bloquear las pasadas)
+  // Cargar los viajes de la fecha elegida (incluye las salidas de hoy que ya pasaron para bloquearlas)
   useEffect(() => {
+    if (!isDateInRange) return;
     let active = true;
 
     async function loadTrips() {
       setIsLoadingTrips(true);
       setTripsError(null);
 
-      const startDate = nextSevenDays[0]?.dateString;
-      const endDate = nextSevenDays[nextSevenDays.length - 1]?.dateString;
-
       try {
         const results = await searchPassengerTrips(
           {
-            travelDate: startDate,
-            endDate,
+            travelDate: selectedDate,
             includePast: true,
             originCityId: originCityId ? Number(originCityId) : undefined,
             destinationCityId: destinationCityId ? Number(destinationCityId) : undefined,
@@ -261,25 +239,16 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
     return () => {
       active = false;
     };
-  }, [nextSevenDays, originCityId, destinationCityId, isPublic]);
-
-  // Filtrar viajes por la pestaña de día elegida (o todos)
-  const displayedTrips = useMemo(() => {
-    if (!selectedDay) return trips;
-    return trips.filter((trip) => {
-      const departureDate = trip.departureAt.slice(0, 10);
-      return departureDate === selectedDay;
-    });
-  }, [trips, selectedDay]);
+  }, [selectedDate, isDateInRange, originCityId, destinationCityId, isPublic]);
 
   return (
     <section className="passenger-dashboard__routes-section" aria-labelledby="routes-heading">
       <div className="passenger-dashboard__routes-header">
         <div>
-          <h2 id="routes-heading">Rutas y salidas disponibles (Próximos 7 días)</h2>
+          <h2 id="routes-heading">Rutas y salidas disponibles</h2>
           <p>
-            Selecciona el día que deseas viajar. Las rutas cuya salida ya ocurrió se muestran
-            bloqueadas automáticamente.
+            Elige en el calendario el día que deseas viajar. Las rutas cuya salida ya ocurrió se
+            muestran bloqueadas automáticamente.
           </p>
         </div>
 
@@ -295,7 +264,7 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
             search={originSearch}
             value={originCityId}
             excludedCityId={destinationCityId}
-            disabled={isLoadingCities || isLoadingTrips || Boolean(citiesError)}
+            disabled={isLoadingCities || (isDateInRange && isLoadingTrips) || Boolean(citiesError)}
             onProvinceChange={(value) => {
               setOriginProvince(value);
               setOriginCanton('');
@@ -327,7 +296,7 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
             search={destinationSearch}
             value={destinationCityId}
             excludedCityId={originCityId}
-            disabled={isLoadingCities || isLoadingTrips || Boolean(citiesError)}
+            disabled={isLoadingCities || (isDateInRange && isLoadingTrips) || Boolean(citiesError)}
             onProvinceChange={(value) => {
               setDestinationProvince(value);
               setDestinationCanton('');
@@ -356,74 +325,76 @@ export function TripSearchPanel({ isPublic = false }: { isPublic?: boolean }) {
         </div>
       </div>
 
-      {/* Pestañas de los 7 días */}
-      <div className="passenger-dashboard__day-tabs" role="tablist" aria-label="Selección de día">
-        {nextSevenDays.map((day) => {
-          const isSelected = selectedDay === day.dateString;
-          const tripCount = trips.filter(
-            (t) => t.departureAt.slice(0, 10) === day.dateString,
-          ).length;
-
-          return (
-            <button
-              key={day.dateString}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              className={`passenger-dashboard__day-tab${
-                isSelected ? ' passenger-dashboard__day-tab--active' : ''
-              }`}
-              onClick={() => setSelectedDay(day.dateString)}
-            >
-              <span className="passenger-dashboard__day-name">{day.dayName}</span>
-              <span className="passenger-dashboard__day-date">{day.formattedDate}</span>
-              {!isLoadingTrips && !tripsError && (
-                <span className="passenger-dashboard__day-badge">{tripCount}</span>
-              )}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedDay === ''}
-          className={`passenger-dashboard__day-tab${
-            selectedDay === '' ? ' passenger-dashboard__day-tab--active' : ''
-          }`}
-          onClick={() => setSelectedDay('')}
-        >
-          <span className="passenger-dashboard__day-name">Todos</span>
-          <span className="passenger-dashboard__day-date">7 días</span>
-          {!isLoadingTrips && !tripsError && (
-            <span className="passenger-dashboard__day-badge">{trips.length}</span>
-          )}
-        </button>
+      {/* Calendario para elegir la fecha del viaje */}
+      <div className="passenger-dashboard__date-picker">
+        <label htmlFor="trip-search-date" className="passenger-dashboard__date-title">
+          Fecha del viaje
+        </label>
+        <div className="passenger-dashboard__date-controls">
+          <button
+            type="button"
+            className="passenger-dashboard__date-step"
+            aria-label="Día anterior"
+            disabled={!isDateInRange || selectedDate <= today}
+            onClick={() => setSelectedDate(addDaysToDateString(selectedDate, -1))}
+          >
+            ‹
+          </button>
+          <input
+            id="trip-search-date"
+            type="date"
+            className="passenger-dashboard__date-input"
+            min={today}
+            max={maxDate}
+            value={selectedDate}
+            onChange={(event) => setSelectedDate(event.target.value)}
+          />
+          <button
+            type="button"
+            className="passenger-dashboard__date-step"
+            aria-label="Día siguiente"
+            disabled={!isDateInRange || selectedDate >= maxDate}
+            onClick={() => setSelectedDate(addDaysToDateString(selectedDate, 1))}
+          >
+            ›
+          </button>
+        </div>
+        {isDateInRange ? (
+          <p className="passenger-dashboard__date-summary">{formatLongDate(selectedDate)}</p>
+        ) : (
+          <p role="alert" className="passenger-dashboard__error">
+            Elige una fecha entre hoy y el {formatLongDate(maxDate)}.
+          </p>
+        )}
       </div>
 
       {/* Mensaje de carga o error */}
-      {isLoadingTrips && (
+      {isDateInRange && isLoadingTrips && (
         <p role="status" className="passenger-dashboard__loading">
           Consultando rutas y horarios disponibles...
         </p>
       )}
 
-      {tripsError && (
+      {isDateInRange && tripsError && (
         <p role="alert" className="passenger-dashboard__error">
           {tripsError}
         </p>
       )}
 
       {/* Listado de rutas del día */}
-      {!isLoadingTrips && !tripsError && (
+      {isDateInRange && !isLoadingTrips && !tripsError && (
         <div className="passenger-dashboard__trip-list">
-          {displayedTrips.length === 0 ? (
-            <div className="passenger-dashboard__empty">
-              <h3>No hay rutas registradas para este día</h3>
-              <p>Prueba seleccionando otro de los 7 días o quitando los filtros de ciudad.</p>
+          {trips.length === 0 ? (
+            <div className="passenger-dashboard__empty" role="status">
+              <h3>No hay viajes publicados para el {formatLongDate(selectedDate)}</h3>
+              <p>
+                {originCityId || destinationCityId
+                  ? 'Prueba con otra fecha o quita los filtros de origen y destino.'
+                  : 'Las cooperativas publican sus salidas con anticipación. Prueba con otra fecha.'}
+              </p>
             </div>
           ) : (
-            displayedTrips.map((trip) => {
+            trips.map((trip) => {
               const past = isTripPast(trip);
 
               return (

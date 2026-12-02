@@ -28,6 +28,28 @@ from app.modules.trips.schemas import (
 
 ECUADOR_TIMEZONE = ZoneInfo("America/Guayaquil")
 
+# Máximo de días hacia adelante que se pueden consultar en la búsqueda de viajes.
+MAX_SEARCH_DAYS_AHEAD = 90
+
+
+class InvalidTravelDateError(ValueError):
+    """La fecha pedida en la búsqueda ya pasó o supera el límite de anticipación."""
+
+
+def validate_travel_date(travel_date: date) -> None:
+    """
+    Comprueba que la fecha de búsqueda esté entre hoy y hoy + MAX_SEARCH_DAYS_AHEAD,
+    según la hora de Ecuador.
+    """
+    today = datetime.now(ECUADOR_TIMEZONE).date()
+    if travel_date < today:
+        raise InvalidTravelDateError("No se pueden buscar viajes en fechas pasadas.")
+    if travel_date > today + timedelta(days=MAX_SEARCH_DAYS_AHEAD):
+        raise InvalidTravelDateError(
+            f"Solo se pueden buscar viajes hasta {MAX_SEARCH_DAYS_AHEAD} días "
+            "a partir de hoy."
+        )
+
 
 def as_local(value: datetime) -> datetime:
     """Convierte o asegura que una fecha esté en la zona horaria de Ecuador."""
