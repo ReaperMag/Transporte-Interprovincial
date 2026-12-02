@@ -11,7 +11,7 @@
 
 .passenger-trip-search__eyebrow {
   margin-bottom: 8px;
-  color: #2563eb;
+  color: #0e5a6b;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -59,7 +59,7 @@
 
 .passenger-trip-search__location-filter legend {
   padding: 0 6px;
-  color: #1d4ed8;
+  color: #0a4250;
   font-size: 15px;
   font-weight: 700;
 }
@@ -92,7 +92,7 @@
 
 .passenger-trip-search__field select:focus,
 .passenger-trip-search__field input:focus {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid #d99a1e;
   outline-offset: 1px;
 }
 
@@ -108,7 +108,7 @@
   padding: 12px 24px;
   border: none;
   border-radius: 9px;
-  background: #2563eb;
+  background: #0e5a6b;
   color: #fff;
   font: inherit;
   font-weight: 600;
@@ -116,7 +116,7 @@
 }
 
 .passenger-trip-search__button:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #0a4250;
 }
 
 .passenger-trip-search__button:disabled {
@@ -131,13 +131,13 @@
 }
 
 .passenger-trip-search__button--secondary {
-  border: 1px solid #2563eb;
+  border: 1px solid #0e5a6b;
   background: transparent;
-  color: #2563eb;
+  color: #0e5a6b;
 }
 
 .passenger-trip-search__button--secondary:hover:not(:disabled) {
-  background: #eff6ff;
+  background: #e7f1f3;
 }
 
 .passenger-trip-search__error {
@@ -234,8 +234,8 @@
 .passenger-trip-search__fare {
   padding: 8px 12px;
   border-radius: 8px;
-  background: #eff6ff;
-  color: #1e40af;
+  background: #e7f1f3;
+  color: #0a4250;
   font-size: 13px;
 }
 
@@ -272,4 +272,16 @@
   color: #8a5a0b;
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+/* Enlaces sueltos de las páginas del pasajero con la paleta del sistema. */
+.passenger-trip-search a:not([class]) {
+  color: #0e5a6b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.passenger-trip-search a:not([class]):hover {
+  color: #0a4250;
+  text-decoration: underline;
 }
