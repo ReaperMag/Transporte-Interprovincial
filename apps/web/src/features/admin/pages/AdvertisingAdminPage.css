@@ -55,7 +55,7 @@
   line-height: 1;
 }
 
-.advertising-admin__limit,
+.advertising-admin__assignments,
 .advertising-admin__history {
   padding: clamp(17px, 2.4vw, 24px);
   border: 1px solid #e3e7ed;
@@ -64,20 +64,13 @@
   box-shadow: 0 8px 26px rgb(18 34 57 / 5%);
 }
 
-.advertising-admin__limit {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.advertising-admin__limit h2,
+.advertising-admin__assignments h2,
 .advertising-admin__section-heading h2 {
   margin: 0;
   font-size: 1.08rem;
 }
 
-.advertising-admin__limit p,
+.advertising-admin__assignments p,
 .advertising-admin__section-heading p {
   margin: 5px 0 0;
   color: #667387;
@@ -85,20 +78,7 @@
   line-height: 1.6;
 }
 
-.advertising-admin__limit form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-}
-
-.advertising-admin__limit label {
-  color: #526077;
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-.advertising-admin__limit input,
+.advertising-admin__assignment-search input,
 .advertising-admin__filters input,
 .advertising-admin__filters select {
   box-sizing: border-box;
@@ -113,11 +93,32 @@
   font-size: 0.77rem;
 }
 
-.advertising-admin__limit input {
-  width: 82px;
+.advertising-admin__assignment-search {
+  display: grid;
+  min-width: min(100%, 260px);
+  gap: 6px;
+  color: #526077;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 
-.advertising-admin__limit button,
+.advertising-admin__assignment-form input {
+  box-sizing: border-box;
+  width: 90px;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #ccd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #172436;
+  font: inherit;
+}
+
+.advertising-admin__table-wrap .advertising-admin__assignment-table {
+  min-width: 1030px;
+}
+
+.advertising-admin__table-wrap button,
 .advertising-admin__filter-actions button {
   min-height: 39px;
   padding: 8px 13px;
@@ -131,7 +132,7 @@
   font-weight: 700;
 }
 
-.advertising-admin__limit button:disabled,
+.advertising-admin__table-wrap button:disabled,
 .advertising-admin__filter-actions button:disabled {
   cursor: wait;
   opacity: 0.62;
@@ -139,6 +140,21 @@
 
 .advertising-admin__section-heading {
   margin-bottom: 16px;
+}
+
+.advertising-admin__assignments .advertising-admin__section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.advertising-admin__over-assigned {
+  display: block;
+  margin-top: 4px;
+  color: #a52e38;
+  font-size: 0.65rem;
+  font-weight: 700;
 }
 
 .advertising-admin__filters {
@@ -220,6 +236,11 @@
   font-size: 0.66rem;
 }
 
+.advertising-admin__table-wrap td > .advertising-admin__over-assigned {
+  color: #a52e38;
+  font-weight: 700;
+}
+
 .advertising-admin__table-wrap ul {
   display: grid;
   gap: 6px;
@@ -291,13 +312,9 @@
 }
 
 @media (max-width: 680px) {
-  .advertising-admin__limit {
+  .advertising-admin__assignments .advertising-admin__section-heading {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .advertising-admin__limit form {
-    width: 100%;
   }
 
   .advertising-admin__filters {
