@@ -197,7 +197,12 @@ export function PassengerReservationsPage() {
           {loading ? 'Actualizando...' : 'Actualizar reservas'}
         </button>
 
-        <Link to="/pasajero">Buscar otro viaje</Link>
+        <Link
+          className="passenger-trip-search__button passenger-trip-search__button--secondary"
+          to="/pasajero"
+        >
+          Buscar otro viaje
+        </Link>
       </div>
 
       {/* Mensajes de operaciones */}
@@ -234,7 +239,12 @@ export function PassengerReservationsPage() {
             apartados.
           </p>
 
-          <Link to="/pasajero">Buscar viajes disponibles</Link>
+          <Link
+            className="passenger-trip-search__button passenger-trip-search__button--secondary"
+            to="/pasajero"
+          >
+            Buscar viajes disponibles
+          </Link>
         </div>
       )}
 

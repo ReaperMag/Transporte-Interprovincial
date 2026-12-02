@@ -115,6 +115,11 @@
   cursor: pointer;
 }
 
+a.passenger-trip-search__button {
+  display: inline-block;
+  text-decoration: none;
+}
+
 .passenger-trip-search__button:hover:not(:disabled) {
   background: #0a4250;
 }

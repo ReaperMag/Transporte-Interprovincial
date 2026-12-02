@@ -254,9 +254,21 @@ export function PassengerTicketsPage() {
           {loading ? 'Actualizando...' : 'Actualizar boletos'}
         </button>
 
-        {reservationParam !== null && <Link to="/pasajero/boletos">Ver todos mis boletos</Link>}
+        {reservationParam !== null && (
+          <Link
+            className="passenger-trip-search__button passenger-trip-search__button--secondary"
+            to="/pasajero/boletos"
+          >
+            Ver todos mis boletos
+          </Link>
+        )}
 
-        <Link to="/pasajero/reservas">Mis reservas</Link>
+        <Link
+          className="passenger-trip-search__button passenger-trip-search__button--secondary"
+          to="/pasajero/reservas"
+        >
+          Mis reservas
+        </Link>
       </div>
 
       {/* Estado de carga */}
@@ -283,7 +295,12 @@ export function PassengerTicketsPage() {
 
           <p>Los boletos se generan después de que el oficinista aprueba el pago.</p>
 
-          <Link to="/pasajero/reservas">Consultar mis reservas</Link>
+          <Link
+            className="passenger-trip-search__button passenger-trip-search__button--secondary"
+            to="/pasajero/reservas"
+          >
+            Consultar mis reservas
+          </Link>
         </div>
       )}
 
