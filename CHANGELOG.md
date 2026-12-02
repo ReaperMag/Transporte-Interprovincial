@@ -9,6 +9,7 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- La confirmación de la reserva, «Mis reservas» y la página de pago muestran el desglose del precio de cada asiento: tarifa base, descuento con la categoría del pasajero y su porcentaje, y precio final, además del subtotal, el ahorro por descuentos y el total. Los valores son los que calcula la API (#122).
 - En viajes disponibles se puede elegir un viaje: la fila se resalta y a la derecha aparece un resumen con los detalles del viaje, el precio por tipo de asiento, la cantidad de boletos y el total estimado para pasajeros regulares, con el botón «Continuar con la reserva». Los descuentos de ley se aplican al registrar a los pasajeros. En tablet y celular el resumen va debajo de la lista, con una barra inferior que muestra el total. Aplica en la página principal y en el panel del pasajero (#101).
 
 ### Changed
