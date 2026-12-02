@@ -138,9 +138,9 @@ body:has(.public-site) {
 .public-home__hero-content {
   position: relative;
   z-index: 1;
-  width: min(100%, 1280px);
+  width: min(100%, 1600px);
   margin: 0 auto;
-  padding: 72px 32px 100px;
+  padding: 72px 24px 100px;
   box-sizing: border-box;
 }
 
@@ -195,9 +195,10 @@ body:has(.public-site) {
 }
 
 .public-home__features {
-  max-width: 1216px;
+  max-width: 1600px;
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 58px 32px 72px;
+  padding: 58px 24px 72px;
 }
 
 .public-home__section-heading h2 {
@@ -270,6 +271,12 @@ body:has(.public-site) {
 
 .public-home__search .passenger-dashboard {
   padding-bottom: 0;
+}
+
+/* Mismo ancho que el menú superior para no dejar espacios vacíos a los lados */
+.public-home__search .passenger-dashboard,
+.public-home__search .passenger-trip-search {
+  max-width: 1552px;
 }
 
 @media (max-width: 1000px) {
