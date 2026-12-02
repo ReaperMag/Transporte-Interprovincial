@@ -1,4 +1,3 @@
-import pytest
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -92,10 +91,6 @@ def test_admin_can_create_bodywork_at_a_provincial_capital(test_environment):
     assert response.json()["location"] == "Guaranda"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Las marcas de carrocería precargadas repiten la palabra «Carrocerías» en el nombre.",
-)
 def test_preloaded_bodywork_brands_show_only_the_brand_name(test_environment):
     client, engine = test_environment
     seed_catalog(engine)
