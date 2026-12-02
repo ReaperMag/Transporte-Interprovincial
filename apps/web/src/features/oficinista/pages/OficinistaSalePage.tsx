@@ -14,6 +14,7 @@ import {
   getOfficeTripSeats,
   searchOfficeTrips,
 } from '../services/oficinista.service';
+import { cedulaError, nameError, onlyDigits } from '../../../shared/utils/validation';
 import './OficinistaOperationsPage.css';
 
 interface PassengerDetails {
@@ -223,6 +224,17 @@ export function OficinistaSalePage() {
   const handleSale = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedTrip || !selectedSeat || !availability) return;
+    if (!reservation) {
+      const fieldError =
+        cedulaError(passenger.idNumber) ??
+        nameError(passenger.firstName) ??
+        nameError(passenger.lastName);
+      if (fieldError) {
+        setError(fieldError);
+        setNotice(null);
+        return;
+      }
+    }
     setProcessingSale(true);
     setError(null);
     setNotice(null);
@@ -729,12 +741,15 @@ export function OficinistaSalePage() {
                 onSubmit={(event) => void handleSale(event)}
               >
                 <label>
-                  Cédula o identificación
+                  Cédula
                   <input
                     value={passenger.idNumber}
-                    onChange={(event) => handlePassengerChange('idNumber', event.target.value)}
-                    minLength={5}
-                    maxLength={13}
+                    onChange={(event) =>
+                      handlePassengerChange('idNumber', onlyDigits(event.target.value, 10))
+                    }
+                    inputMode="numeric"
+                    placeholder="Cédula ecuatoriana de 10 números"
+                    maxLength={10}
                     required
                     disabled={processingSale || Boolean(reservation)}
                   />
