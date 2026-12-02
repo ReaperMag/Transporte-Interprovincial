@@ -297,13 +297,7 @@ export function PassengerTicketsPage() {
             {tickets.length === 1 ? 'boleto registrado' : 'boletos registrados'}.
           </p>
 
-          <div
-            style={{
-              display: 'grid',
-              gap: '1.5rem',
-              marginTop: '1.5rem',
-            }}
-          >
+          <div className="passenger-stub-list">
             {tickets.map((ticket) => {
               const isValid = ticket.validity === 'valid';
               const isQrVisible = visibleQrId === ticket.id;
@@ -320,217 +314,141 @@ export function PassengerTicketsPage() {
                 walletError?.ticketId === ticket.id ? walletError.message : null;
 
               return (
-                <article key={ticket.id} className="passenger-trip-search__card">
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      flexWrap: 'wrap',
-                      gap: '1rem',
-                    }}
-                  >
-                    <div>
-                      <h3>Boleto #{ticket.id}</h3>
-
+                <article
+                  key={ticket.id}
+                  className={`passenger-stub${isValid ? '' : ' passenger-stub--inactive'}`}
+                >
+                  <div className="passenger-stub__body">
+                    <div className="passenger-stub__top">
+                      <span className="passenger-stub__kicker">{ticket.cooperativeName}</span>
                       {ticket.channel === 'office' && (
-                        <p className="passenger-history__channel">Comprado en oficina</p>
+                        <span className="passenger-history__channel">Comprado en oficina</span>
                       )}
-
-                      <p>
-                        <strong>Código:</strong> {ticket.code}
-                      </p>
                     </div>
 
+                    <h3 className="passenger-stub__route">
+                      {ticket.originCityName}
+                      <span aria-hidden="true">→</span>
+                      {ticket.destinationCityName}
+                    </h3>
+
+                    <p className="passenger-stub__date">Salida: {formatDate(ticket.departureAt)}</p>
+
+                    <dl className="passenger-stub__facts">
+                      <div>
+                        <dt>Pasajero</dt>
+                        <dd>{ticket.passengerName}</dd>
+                      </div>
+                      <div>
+                        <dt>Identificación</dt>
+                        <dd>{ticket.passengerIdNumber}</dd>
+                      </div>
+                      <div>
+                        <dt>Bus</dt>
+                        <dd>{ticket.busNumber}</dd>
+                      </div>
+                      <div>
+                        <dt>Categoría</dt>
+                        <dd>{getCategoryLabel(ticket.passengerCategory)}</dd>
+                      </div>
+                      <div>
+                        <dt>Precio</dt>
+                        <dd>{formatMoney(ticket.price)}</dd>
+                      </div>
+                      <div>
+                        <dt>Emitido</dt>
+                        <dd>{formatDate(ticket.issuedAt)}</dd>
+                      </div>
+                    </dl>
+
+                    <p className="passenger-stub__code">
+                      Boleto #{ticket.id}
+                      {ticket.reservationId !== null && ` · Reserva #${ticket.reservationId}`} ·
+                      Código {ticket.code}
+                    </p>
+
+                    {isValid ? (
+                      <div className="passenger-stub__actions passenger-stub__actions--row">
+                        <button
+                          type="button"
+                          className="passenger-trip-search__button passenger-trip-search__button--secondary"
+                          disabled={walletAction !== null}
+                          onClick={() => void handleDownloadTicket(ticket.id)}
+                          aria-busy={isDownloadLoading}
+                        >
+                          {isDownloadLoading ? 'Descargando boleto...' : 'Descargar boleto'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="passenger-trip-search__button passenger-trip-search__button--secondary"
+                          disabled={walletAction !== null}
+                          onClick={() => void handleGoogleWallet(ticket.id)}
+                          aria-busy={isGoogleLoading}
+                        >
+                          {isGoogleLoading
+                            ? 'Preparando Google Wallet...'
+                            : 'Agregar a Google Wallet'}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="passenger-stub__note">
+                        Este boleto no está vigente para abordar, por lo que no se muestra su código
+                        QR.
+                      </p>
+                    )}
+
+                    {/* Error de generación del pase */}
+                    {currentWalletError && (
+                      <div role="alert" className="passenger-trip-search__error">
+                        <p>{currentWalletError}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="passenger-stub__stub">
                     <span
-                      style={{
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '8px',
-                        fontWeight: 600,
-                        backgroundColor: isValid ? '#dcfce7' : '#f3f4f6',
-                        color: isValid ? '#166534' : '#374151',
-                      }}
+                      className={`passenger-stub__status passenger-stub__status--${isValid ? 'confirmed' : 'cancelled'}`}
                     >
                       {getValidityLabel(ticket.validity)}
                     </span>
-                  </div>
 
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: '1.5rem',
-                      marginTop: '1rem',
-                    }}
-                  >
-                    {/* Información del viaje */}
-                    <div>
-                      <h4>Información del viaje</h4>
-
-                      <p>
-                        <strong>Cooperativa:</strong> {ticket.cooperativeName}
-                      </p>
-
-                      <p>
-                        <strong>Origen:</strong> {ticket.originCityName}
-                      </p>
-
-                      <p>
-                        <strong>Destino:</strong> {ticket.destinationCityName}
-                      </p>
-
-                      <p>
-                        <strong>Fecha de salida:</strong> {formatDate(ticket.departureAt)}
-                      </p>
-
-                      <p>
-                        <strong>Bus:</strong> {ticket.busNumber}
-                      </p>
-
-                      <p>
-                        <strong>Asiento:</strong> {ticket.seatNumber}
-                      </p>
+                    <div className="passenger-stub__amount">
+                      <small>Asiento</small>
+                      <strong>{ticket.seatNumber}</strong>
                     </div>
 
-                    {/* Información del pasajero */}
-                    <div>
-                      <h4>Información del pasajero</h4>
-
-                      <p>
-                        <strong>Nombre:</strong> {ticket.passengerName}
-                      </p>
-
-                      <p>
-                        <strong>Identificación:</strong> {ticket.passengerIdNumber}
-                      </p>
-
-                      <p>
-                        <strong>Categoría:</strong> {getCategoryLabel(ticket.passengerCategory)}
-                      </p>
-
-                      <p>
-                        <strong>Precio:</strong> {formatMoney(ticket.price)}
-                      </p>
-
-                      <p>
-                        <strong>Emitido:</strong> {formatDate(ticket.issuedAt)}
-                      </p>
-
-                      {ticket.reservationId !== null && (
-                        <p>
-                          <strong>Reserva:</strong> #{ticket.reservationId}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Código QR y opciones de Wallet */}
-                  <div
-                    style={{
-                      borderTop: '1px solid #ddd',
-                      marginTop: '1.5rem',
-                      paddingTop: '1.5rem',
-                    }}
-                  >
-                    {isValid ? (
+                    {isValid && (
                       <>
-                        {/* Botón original del código QR */}
+                        {isQrVisible &&
+                          (hasQrError ? (
+                            <p role="alert" className="passenger-stub__note">
+                              No se pudo cargar el código QR. Inténtalo nuevamente.
+                            </p>
+                          ) : (
+                            <img
+                              className="passenger-stub__qr"
+                              src={getPassengerTicketQrUrl(ticket.id)}
+                              alt={`Código QR del boleto ${ticket.code}`}
+                              width={160}
+                              height={160}
+                              onError={() => setQrErrorId(ticket.id)}
+                            />
+                          ))}
+
                         <button
                           type="button"
                           className="passenger-trip-search__button"
                           aria-expanded={isQrVisible}
                           onClick={() => handleToggleQr(ticket.id)}
                         >
-                          {isQrVisible ? 'Ocultar código QR' : 'Ver código QR'}
+                          {isQrVisible ? 'Ocultar QR' : 'Ver código QR'}
                         </button>
 
-                        {/* Botones para guardar el boleto en el celular */}
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: '0.75rem',
-                            marginTop: '1rem',
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="passenger-trip-search__button"
-                            disabled={walletAction !== null}
-                            onClick={() => void handleDownloadTicket(ticket.id)}
-                            aria-busy={isDownloadLoading}
-                          >
-                            {isDownloadLoading ? 'Descargando boleto...' : 'Descargar boleto'}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="passenger-trip-search__button"
-                            disabled={walletAction !== null}
-                            onClick={() => void handleGoogleWallet(ticket.id)}
-                            aria-busy={isGoogleLoading}
-                          >
-                            {isGoogleLoading
-                              ? 'Preparando Google Wallet...'
-                              : 'Agregar a Google Wallet'}
-                          </button>
-                        </div>
-
-                        {/* Error de generación del pase */}
-                        {currentWalletError && (
-                          <div
-                            role="alert"
-                            className="passenger-trip-search__error"
-                            style={{ marginTop: '1rem' }}
-                          >
-                            <p>{currentWalletError}</p>
-                          </div>
-                        )}
-
-                        {/* Visualización original del código QR */}
-                        {isQrVisible && (
-                          <div
-                            style={{
-                              marginTop: '1.5rem',
-                              textAlign: 'center',
-                            }}
-                          >
-                            <h4>Código QR del boleto #{ticket.id}</h4>
-
-                            {hasQrError ? (
-                              <p role="alert">
-                                No se pudo cargar el código QR. Inténtalo nuevamente.
-                              </p>
-                            ) : (
-                              <img
-                                src={getPassengerTicketQrUrl(ticket.id)}
-                                alt={`Código QR del boleto ${ticket.code}`}
-                                width={220}
-                                height={220}
-                                onError={() => setQrErrorId(ticket.id)}
-                                style={{
-                                  display: 'block',
-                                  margin: '1rem auto',
-                                  padding: '0.75rem',
-                                  backgroundColor: '#fff',
-                                  border: '1px solid #ddd',
-                                  borderRadius: '8px',
-                                  maxWidth: '100%',
-                                  objectFit: 'contain',
-                                }}
-                              />
-                            )}
-
-                            <p>Presenta este código al momento de abordar el bus.</p>
-                          </div>
+                        {isQrVisible && !hasQrError && (
+                          <p className="passenger-stub__note">Presenta este código al abordar.</p>
                         )}
                       </>
-                    ) : (
-                      <p>
-                        Este boleto no está vigente para abordar, por lo que no se muestra su código
-                        QR.
-                      </p>
                     )}
                   </div>
                 </article>
