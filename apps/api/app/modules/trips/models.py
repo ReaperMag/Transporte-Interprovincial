@@ -1,11 +1,13 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.modules.buses.models import Bus, BusTemplate
+from app.modules.routes.models import City
 from app.modules.schedules.models import Frequency, RouteSheet
+from app.modules.staff.models import Staff
 from app.shared.base_model import BaseModel, str_enum
 from app.shared.tenant_model import TenantModel
 
@@ -41,6 +43,7 @@ class Trip(TenantModel):
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    itinerary_snapshot_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
     finished_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
 
@@ -48,6 +51,38 @@ class Trip(TenantModel):
     bus: Mapped[Bus] = relationship()
     template: Mapped[BusTemplate | None] = relationship()
     route_sheet: Mapped[RouteSheet | None] = relationship(back_populates="trips")
+    stops: Mapped[list["TripStop"]] = relationship(
+        back_populates="trip",
+        cascade="all, delete-orphan",
+        order_by="TripStop.stop_order",
+    )
+
+
+class TripStop(BaseModel):
+    """Snapshot of an intermediate city in a concrete trip's itinerary."""
+
+    __tablename__ = "trip_stops"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "stop_order", name="uq_trip_stops_trip_order"),
+        CheckConstraint("stop_order > 0", name="ck_trip_stops_positive_order"),
+        CheckConstraint(
+            "(arrival_at IS NULL AND arrived_by_id IS NULL) OR "
+            "arrival_at IS NOT NULL",
+            name="ck_trip_stops_arrival_actor",
+        ),
+    )
+
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"))
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
+    stop_order: Mapped[int]
+    arrival_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    arrived_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL")
+    )
+
+    trip: Mapped[Trip] = relationship(back_populates="stops")
+    city: Mapped[City] = relationship()
+    arrived_by: Mapped[Staff | None] = relationship(foreign_keys=[arrived_by_id])
 
 
 class TripProblemType(enum.StrEnum):
