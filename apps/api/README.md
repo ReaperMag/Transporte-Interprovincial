@@ -526,6 +526,29 @@ Sin filtros devuelve todos los disponibles. Los filtros `origin_city_id`,
 `destination_city_id` y `travel_date` son opcionales y cada uno reduce los
 resultados; si se envían origen y destino, deben ser ciudades distintas.
 
+`GET /api/v1/trips/public/search` es la búsqueda sin iniciar sesión. Acepta
+`origin_city_id`, `destination_city_id` y `travel_date`:
+
+- Con `travel_date` devuelve solo los viajes de ese día.
+- Sin `travel_date` devuelve los de hoy y los seis días siguientes, como antes.
+- Las salidas de hoy que ya pasaron se incluyen con `isPast: true`, para
+  mostrarlas bloqueadas.
+
+`travel_date` usa el formato `AAAA-MM-DD` y se interpreta en la hora de
+Ecuador. En ambas búsquedas debe estar entre hoy y hoy +
+`MAX_SEARCH_DAYS_AHEAD` (90 días, en `app/modules/trips/service.py`); fuera de
+ese rango, o con un formato inválido, la respuesta es `422`. Antes,
+`/trips/search` devolvía una lista vacía con fechas pasadas.
+
+Un día sin hoja de ruta publicada devuelve `200` con una lista vacía.
+
+| Petición | Respuesta |
+| --- | --- |
+| `GET /trips/public/search?travel_date=2026-12-11` | Viajes del 11 de diciembre de 2026 |
+| `GET /trips/public/search` | Viajes de hoy a hoy + 6 días |
+| `GET /trips/public/search?travel_date=<ayer>` | `422` «No se pueden buscar viajes en fechas pasadas.» |
+| `GET /trips/search?travel_date=<hoy + 91>` | `422` «Solo se pueden buscar viajes hasta 90 días a partir de hoy.» |
+
 ## Validación de datos
 
 Los formularios de todos los paneles y la API revisan las mismas reglas. Las
