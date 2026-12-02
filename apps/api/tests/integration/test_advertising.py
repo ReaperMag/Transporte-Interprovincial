@@ -1,9 +1,12 @@
+import asyncio
+import threading
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app import main
 from app.core.config import settings
 from app.core.security import hash_password
 from app.modules.accounts.models import Account, AccountType
@@ -349,6 +352,8 @@ def test_approval_sets_start_and_expiration_from_approval_time(scenario):
     assert created.json()["id"] in {
         item["id"] for item in client.get("/api/v1/advertising/active").json()
     }
+    active_response = client.get("/api/v1/advertising/active")
+    assert active_response.headers["X-Advertising-Rotation-Seconds"] == "30"
 
 
 def test_valid_simulated_payment_activates_advertisement_transactionally(scenario):
@@ -553,3 +558,122 @@ def test_expired_advertisements_are_not_public_and_can_be_expired_by_admin(scena
         assert db.get(RouteAdvertisement, created.json()["id"]).status == (
             AdvertisementStatus.EXPIRED
         )
+    login(client, "expiracion@example.com")
+    assert client.get(ADVERTISING_URL).json()[0]["status"] == "expired"
+    login(client, "publicidad-admin@example.com")
+    admin_items = client.get("/api/v1/admin/advertising").json()["items"]
+    assert any(item["id"] == created.json()["id"] for item in admin_items)
+
+
+def test_public_advertisements_require_paid_active_routes_with_available_trips(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "vitrina@example.com")
+    login(client, "vitrina@example.com")
+    created = create_advertisement(client, data["route_id"])
+    assert created.status_code == 201, created.text
+    advertisement_id = created.json()["id"]
+
+    assert client.get("/api/v1/advertising/active").json() == []
+
+    now = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        advertisement = db.get(RouteAdvertisement, advertisement_id)
+        advertisement.status = AdvertisementStatus.ACTIVE
+        advertisement.starts_at = now - timedelta(minutes=1)
+        advertisement.expires_at = now + timedelta(days=3)
+        advertisement.payment.status = AdvertisingPaymentStatus.APPROVED
+        advertisement.payment.approved_at = now - timedelta(minutes=1)
+        db.commit()
+
+    assert [item["id"] for item in client.get("/api/v1/advertising/active").json()] == [
+        advertisement_id
+    ]
+
+    with Session(engine) as db:
+        db.get(Route, data["route_id"]).is_active = False
+        db.commit()
+    assert client.get("/api/v1/advertising/active").json() == []
+
+    with Session(engine) as db:
+        db.get(Route, data["route_id"]).is_active = True
+        trip = db.get(Trip, data["trip_id"])
+        bus = db.get(Bus, trip.bus_id)
+        db.execute(delete(TemplateSeat).where(TemplateSeat.template_id == bus.template_id))
+        db.commit()
+    assert client.get("/api/v1/advertising/active").json() == []
+
+
+def test_advertisement_rotation_is_stable_and_balances_cooperatives():
+    first = RouteAdvertisement(id=1, cooperative_id=10)
+    second = RouteAdvertisement(id=2, cooperative_id=10)
+    third = RouteAdvertisement(id=3, cooperative_id=20)
+    fourth = RouteAdvertisement(id=4, cooperative_id=10)
+    advertisements = [fourth, third, second, first]
+    first_interval = datetime.fromtimestamp(0, timezone.utc)
+
+    rotated = service._rotate_advertisements(advertisements, first_interval)
+    same_interval = service._rotate_advertisements(
+        advertisements,
+        first_interval + timedelta(seconds=10),
+    )
+    next_interval = service._rotate_advertisements(
+        advertisements,
+        first_interval + timedelta(seconds=30),
+    )
+
+    assert [item.id for item in rotated] == [1, 3, 2, 4]
+    assert [item.id for item in same_interval] == [1, 3, 2, 4]
+    assert [item.id for item in next_interval] == [3, 2, 4, 1]
+
+
+def test_expiration_worker_runs_in_the_background(monkeypatch):
+    expiration_ran = threading.Event()
+    monkeypatch.setattr(main, "_ADVERTISEMENT_EXPIRATION_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr(
+        main,
+        "_expire_due_advertisements",
+        lambda _: expiration_ran.set(),
+    )
+
+    async def run_worker():
+        task = asyncio.create_task(main._advertisement_expiration_loop(lambda: None))
+        try:
+            assert await asyncio.to_thread(expiration_ran.wait, 1)
+        finally:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    asyncio.run(run_worker())
+
+
+def test_advertisements_expire_individually_and_remain_in_history(scenario):
+    client, engine, data = scenario
+    cooperative_id = cooperative_id_for_route(engine, data["route_id"])
+    second_route_id = create_second_eligible_route(engine, data["route_id"])
+    create_cooperative_admin(engine, cooperative_id, "vigencia-individual@example.com")
+    login(client, "vigencia-individual@example.com")
+    short_ad = create_advertisement(client, data["route_id"], duration_days=3)
+    long_ad = create_advertisement(client, second_route_id, duration_days=7)
+    assert short_ad.status_code == 201, short_ad.text
+    assert long_ad.status_code == 201, long_ad.text
+
+    approved_at = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        service.approve_advertisement_payment(
+            db, cooperative_id, short_ad.json()["id"], approved_at=approved_at
+        )
+        service.approve_advertisement_payment(
+            db, cooperative_id, long_ad.json()["id"], approved_at=approved_at
+        )
+        assert service.expire_advertisements(
+            db, now=approved_at + timedelta(days=4)
+        ) == 1
+
+    history = client.get(ADVERTISING_URL).json()
+    statuses = {item["id"]: item["status"] for item in history}
+    assert statuses[short_ad.json()["id"]] == "expired"
+    assert statuses[long_ad.json()["id"]] == "active"
