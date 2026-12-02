@@ -352,7 +352,7 @@ def create_cooperative_bus_with_photos(
     except bus_service.DuplicateBusNumberError as exc:
         raise HTTPException(
             status_code=409,
-            detail="Ya existe un bus con ese numero de disco en esta cooperativa.",
+            detail="Ya existe un bus con ese número de disco en esta cooperativa.",
         ) from exc
     except bus_service.BusGroupNotFoundError as exc:
         raise HTTPException(status_code=404, detail="El grupo de buses no existe en tu cooperativa.") from exc
