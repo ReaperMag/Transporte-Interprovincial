@@ -41,6 +41,9 @@ class Trip(TenantModel):
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Índice de la parada actual dentro del recorrido ordenado de la ruta.
+    # Se inicia en el origen y avanza de forma secuencial durante el viaje.
+    current_stop_index: Mapped[int] = mapped_column(default=0, server_default="0")
     started_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
     finished_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
 

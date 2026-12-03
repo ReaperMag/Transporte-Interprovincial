@@ -455,6 +455,25 @@ def test_trip_must_be_boarding_to_start(bus_trip):
     assert response.status_code == 409
 
 
+def test_driver_advances_stops_in_order_during_active_trip(bus_trip):
+    client, _, data = bus_trip
+    start_boarding(client, data)
+    assert client.post(f"{TRIPS_URL}/{data['trip_id']}/start", headers=ORIGIN).status_code == 200
+
+    detail = client.get(f"{TRIPS_URL}/{data['trip_id']}").json()
+    assert detail["currentStopIndex"] == 0
+    assert len(detail["stops"]) >= 2
+
+    for expected_index in range(1, len(detail["stops"])):
+        advanced = client.post(f"{TRIPS_URL}/{data['trip_id']}/next-stop", headers=ORIGIN)
+        assert advanced.status_code == 200, advanced.text
+        assert advanced.json()["currentStopIndex"] == expected_index
+
+    finished_route = client.post(f"{TRIPS_URL}/{data['trip_id']}/next-stop", headers=ORIGIN)
+    assert finished_route.status_code == 409
+    assert "destino final" in finished_route.json()["detail"]
+
+
 def test_finishing_the_trip_records_the_arrival(bus_trip):
     client, engine, data = bus_trip
     start_boarding(client, data)

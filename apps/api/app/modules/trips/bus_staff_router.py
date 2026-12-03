@@ -155,6 +155,21 @@ def start_trip(
     return service.build_trip_detail(db, trip)
 
 
+@router.post("/{trip_id}/next-stop", response_model=BusStaffTripDetail)
+def move_to_next_stop(
+    trip_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    staff: Annotated[Staff, Depends(require_bus_staff)],
+    _: Annotated[None, Depends(validate_request_origin)],
+):
+    """Registra el avance a la siguiente parada configurada de la ruta."""
+    try:
+        trip = service.move_to_next_stop(db, staff, trip_id)
+    except service.BusStaffTripError as exc:
+        raise_trip_error(exc)
+    return service.build_trip_detail(db, trip)
+
+
 @router.post("/{trip_id}/finish", response_model=BusStaffTripDetail)
 def finish_trip(
     trip_id: int,
