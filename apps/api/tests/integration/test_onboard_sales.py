@@ -82,8 +82,11 @@ def test_options_show_stops_free_seats_and_suggested_fare(trip_in_progress):
         "Loja",
     ]
     seats = {seat["seatNumber"]: seat for seat in body["seats"]}
+    assert body["template"]["name"]
+    assert body["template"]["floors"] >= 1
     assert seats[3]["isFree"] is False
     assert seats[4]["isFree"] is True
+    assert {"floor", "row", "column"}.issubset(seats[4])
     assert Decimal(seats[4]["suggestedPrice"]) == Decimal("14.00")
     assert Decimal(seats[1]["suggestedPrice"]) == Decimal("16.00")
 

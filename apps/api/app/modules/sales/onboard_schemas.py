@@ -20,9 +20,21 @@ class OnboardSeat(BaseModel):
     seatId: int
     seatNumber: int
     seatType: SeatType
+    floor: int
+    row: int
+    column: int
     isFree: bool
     # Tarifa del tramo para este tipo de asiento, sin descuento. Nula si no hay tarifa.
     suggestedPrice: Decimal | None
+
+
+class OnboardBusTemplate(BaseModel):
+    id: int
+    name: str
+    floors: int
+    hasBathroom: bool
+    rows: int
+    columns: int
 
 
 class OnboardSaleOptions(BaseModel):
@@ -31,6 +43,7 @@ class OnboardSaleOptions(BaseModel):
     stops: list[OnboardStop]
     originCityId: int
     destinationCityId: int
+    template: OnboardBusTemplate
     seats: list[OnboardSeat]
 
 
