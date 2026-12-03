@@ -43,7 +43,7 @@
   position: relative;
   overflow: hidden;
   max-width: 420px;
-  margin: 14px 0;
+  margin: 14px auto;
   border-radius: 14px;
   background: #14212b;
   aspect-ratio: 1;
@@ -58,6 +58,219 @@
   inset: 18%;
   border: 3px solid rgba(255, 255, 255, 0.85);
   border-radius: 14px;
+}
+.personal-bus__route-progress {
+  margin: 0 0 20px;
+  padding: 17px 18px 15px;
+  overflow-x: auto;
+  border: 1px solid #cce1e3;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at top right, rgb(44 151 167 / 14%), transparent 36%),
+    linear-gradient(120deg, #f2fbfc, #fbfefe);
+  box-shadow: 0 8px 20px rgb(23 70 79 / 7%);
+}
+.personal-bus__route-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  color: #31545c;
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
+}
+.personal-bus__route-progress-heading span {
+  font-weight: 750;
+}
+.personal-bus__route-progress-heading strong {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #dceff0;
+  color: #0e5a6b;
+  font-size: 0.73rem;
+}
+.personal-bus__route-progress ol {
+  display: flex;
+  min-width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.personal-bus__route-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(78px, 1fr);
+  align-items: start;
+  gap: 6px;
+  width: 142px;
+  color: #718089;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+.personal-bus__route-stop:not(:last-child)::after {
+  position: absolute;
+  top: 9px;
+  left: 17px;
+  z-index: 0;
+  width: calc(100% - 18px);
+  height: 4px;
+  border-radius: 999px;
+  background: #cad7d9;
+  content: '';
+}
+.personal-bus__route-dot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #b8c7ca;
+  border-radius: 50%;
+  background: #fff;
+}
+.personal-bus__route-stop--completed {
+  color: #18705a;
+}
+.personal-bus__route-stop--completed .personal-bus__route-dot {
+  border-color: #1b9b74;
+  background: #1b9b74;
+}
+.personal-bus__route-stop--completed:not(:last-child)::after {
+  background: #1b9b74;
+}
+.personal-bus__route-stop--current {
+  color: #0e5a6b;
+  font-weight: 700;
+}
+.personal-bus__route-stop--current .personal-bus__route-dot {
+  border-color: #0e5a6b;
+  box-shadow: 0 0 0 5px rgba(14, 90, 107, 0.14);
+}
+.personal-bus__route-stop-name {
+  display: grid;
+  gap: 3px;
+}
+.personal-bus__route-stop-name small {
+  width: fit-content;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #d7eff1;
+  color: #0e5a6b;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+.personal-bus__current-stop {
+  margin: 6px 0 0;
+}
+.personal-bus__scan-card {
+  border-color: #b9d9db;
+}
+.personal-bus__workspace-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 16px;
+  overflow-x: auto;
+  padding: 5px;
+  border: 1px solid #d9e4e5;
+  border-radius: 12px;
+  background: #f5f8f8;
+}
+.personal-bus__workspace-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 0 max-content;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #52646b;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.personal-bus__workspace-tabs button:hover {
+  background: #e5efef;
+}
+.personal-bus__workspace-tabs button.is-active {
+  background: #0e5a6b;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(14, 90, 107, 0.2);
+}
+.personal-bus__tab-count {
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 99px;
+  background: #d97706;
+  color: #fff;
+  font-size: 0.68rem;
+}
+.personal-bus__segment-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 720px;
+  margin-top: 0;
+}
+.personal-bus__onboard-seat-map {
+  margin: 18px 0 22px;
+  padding: 18px;
+  border: 1px solid #d9e4e5;
+  border-radius: 14px;
+  background: #f9fcfc;
+}
+.personal-bus__onboard-seat-map h3,
+.personal-bus__sale-seat-heading h3 {
+  margin: 0;
+  color: #183d45;
+  font-size: 0.96rem;
+}
+.personal-bus__onboard-seat-map p {
+  margin: 5px 0 0;
+  color: #5b6670;
+  font-size: 0.8rem;
+}
+.personal-bus__passenger-sale-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #cfe2e4;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff, #f7fbfb);
+  box-shadow: 0 7px 18px rgb(23 70 79 / 6%);
+}
+.personal-bus__sale-seat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #dce9ea;
+}
+.personal-bus__sale-seat-heading span {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e2f3e9;
+  color: #176147;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.personal-bus__passenger-sale-form > p {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef8f8;
+  color: #31545c;
+  font-size: 0.8rem;
+}
+.personal-bus__passenger-sale-form > button {
+  justify-self: start;
+  min-width: 210px;
 }
 .personal-bus__manual {
   display: grid;
@@ -211,6 +424,17 @@
 @media (max-width: 560px) {
   .personal-bus .oficinista-operations__form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .personal-bus__onboard-seat-map,
+  .personal-bus__passenger-sale-form {
+    padding: 14px;
+  }
+  .personal-bus__sale-seat-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .personal-bus__passenger-sale-form > button {
+    width: 100%;
   }
 }
 .personal-bus__seat-grid {
