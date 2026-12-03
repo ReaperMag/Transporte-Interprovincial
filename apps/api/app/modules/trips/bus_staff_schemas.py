@@ -50,10 +50,17 @@ class TripProblemRead(BaseModel):
     resolvedByName: str | None
 
 
+class TripStopRead(BaseModel):
+    cityId: int
+    cityName: str
+
+
 class BusStaffTripDetail(BusStaffTripSummary):
     boardingStartedAt: datetime | None
     startedAt: datetime | None
     finishedAt: datetime | None
+    stops: list[TripStopRead]
+    currentStopIndex: int
     passengers: list[BusStaffPassenger]
     problems: list[TripProblemRead] = []
 
