@@ -40,7 +40,16 @@ export default function TripRouteMap({
             weight: 4,
             dashArray: segment.inSegment ? undefined : '6 8',
           }}
-        />
+        >
+          {segment.distanceKm !== null && segment.distanceKm !== undefined && (
+            <Tooltip permanent={false} sticky>
+              {Number(segment.distanceKm).toLocaleString('es-EC', {
+                maximumFractionDigits: 2,
+              })}{' '}
+              km
+            </Tooltip>
+          )}
+        </Polyline>
       ))}
       {points.map((point) => (
         <CircleMarker

@@ -186,6 +186,12 @@ def test_route_path_lists_origin_stops_and_destination_with_coordinates(scenario
     ]
     assert all(p["latitude"] is not None and p["longitude"] is not None for p in points)
     assert all(p["inSegment"] for p in points)
+    bus = response.json()["bus"]
+    assert bus is not None
+    assert bus["number"] == "12"
+    assert bus["plate"] == "PBA-1234"
+    assert bus["chassisBrand"] == "Hino"
+    assert bus["bodyBrand"] == "Miral"
 
 
 def test_route_path_marks_points_outside_the_searched_segment(scenario):

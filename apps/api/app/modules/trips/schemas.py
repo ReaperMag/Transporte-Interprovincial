@@ -52,6 +52,7 @@ class RoutePathPoint(BaseModel):
     order: int
     kind: Literal["origin", "stop", "destination"]
     minutesFromOrigin: int | None = None
+    distanceFromOriginKm: Decimal | None = None
     latitude: float | None = None
     longitude: float | None = None
     # False cuando el punto queda fuera del tramo que el pasajero busca.
@@ -66,6 +67,23 @@ class RoutePathSegment(BaseModel):
     # True si sigue la carretera; False si es una línea recta de respaldo.
     isRoad: bool
     inSegment: bool = True
+    distanceKm: Decimal | None = None
+
+
+class TripBusDetails(BaseModel):
+    busId: int
+    number: str
+    plate: str
+    brand: str | None = None
+    model: str | None = None
+    year: int | None = None
+    origin: str | None = None
+    passengerCapacity: int | None = None
+    floors: int = 1
+    chassisBrand: str
+    chassisNumber: str | None = None
+    bodyBrand: str
+    photoUrls: list[str] = []
 
 
 class TripRoutePath(BaseModel):
@@ -74,3 +92,4 @@ class TripRoutePath(BaseModel):
     durationMinutes: int | None = None
     points: list[RoutePathPoint]
     segments: list[RoutePathSegment] = []
+    bus: TripBusDetails | None = None
