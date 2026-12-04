@@ -18,6 +18,12 @@ export interface TripSeatsResponse {
   columns: number;
   seats: TripSeat[];
   fares: { seatType: string; price: string }[];
+  routeStops: {
+    cityId: number;
+    cityName: string;
+    distanceFromOriginKm: number | string | null;
+  }[];
+  totalDistanceKm: number | string | null;
 }
 
 export interface PublicTripSeatsResponse extends TripSeatsResponse {

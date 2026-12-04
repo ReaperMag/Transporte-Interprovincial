@@ -105,8 +105,10 @@ export function PassengerTripSeatsPage() {
   const [searchParams] = useSearchParams();
 
   const tripId = Number(tripIdParam);
-  const originCityId = Number(searchParams.get('origen'));
-  const destinationCityId = Number(searchParams.get('destino'));
+  const initialOriginCityId = Number(searchParams.get('origen'));
+  const initialDestinationCityId = Number(searchParams.get('destino'));
+  const [originCityId, setOriginCityId] = useState(initialOriginCityId);
+  const [destinationCityId, setDestinationCityId] = useState(initialDestinationCityId);
 
   const validTrip =
     Number.isSafeInteger(tripId) &&
@@ -715,6 +717,77 @@ export function PassengerTripSeatsPage() {
           <p>
             {currentAvailability.seats.length} asientos en total · {availableCount} disponibles
           </p>
+          {currentAvailability.routeStops.length > 0 && (
+            <div className="passenger-trip-seats__segment-selectors">
+              <label>
+                Punto de subida
+                <select
+                  value={originCityId}
+                  onChange={(event) => {
+                    const nextOrigin = Number(event.target.value);
+                    setOriginCityId(nextOrigin);
+                    const params = new URLSearchParams(searchParams);
+                    params.set('origen', String(nextOrigin));
+                    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+                    const stops = currentAvailability.routeStops;
+                    const originIndex = stops.findIndex((stop) => stop.cityId === nextOrigin);
+                    const destinationIndex = stops.findIndex(
+                      (stop) => stop.cityId === destinationCityId,
+                    );
+                    if (destinationIndex <= originIndex) {
+                      const nextDestination =
+                        stops[Math.min(stops.length - 1, originIndex + 1)]?.cityId ?? nextOrigin;
+                      setDestinationCityId(nextDestination);
+                      const params = new URLSearchParams(searchParams);
+                      params.set('destino', String(nextDestination));
+                      window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+                    }
+                  }}
+                >
+                  {currentAvailability.routeStops.slice(0, -1).map((stop) => (
+                    <option key={stop.cityId} value={stop.cityId}>
+                      {stop.cityName}
+                      {stop.distanceFromOriginKm !== null
+                        ? ` · Km ${Number(stop.distanceFromOriginKm).toFixed(2)}`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Punto de bajada
+                <select
+                  value={destinationCityId}
+                  onChange={(event) => {
+                    const nextDestination = Number(event.target.value);
+                    setDestinationCityId(nextDestination);
+                    const params = new URLSearchParams(searchParams);
+                    params.set('destino', String(nextDestination));
+                    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+                  }}
+                >
+                  {currentAvailability.routeStops
+                    .filter(
+                      (stop) =>
+                        currentAvailability.routeStops.findIndex(
+                          (item) => item.cityId === stop.cityId,
+                        ) >
+                        currentAvailability.routeStops.findIndex(
+                          (item) => item.cityId === originCityId,
+                        ),
+                    )
+                    .map((stop) => (
+                      <option key={stop.cityId} value={stop.cityId}>
+                        {stop.cityName}
+                        {stop.distanceFromOriginKm !== null
+                          ? ` · Km ${Number(stop.distanceFromOriginKm).toFixed(2)}`
+                          : ''}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           <div className="passenger-trip-seats__legend" aria-label="Significado de los colores">
             <span className="passenger-trip-seats__legend-item">

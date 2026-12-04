@@ -103,6 +103,7 @@ export interface RoutePathPoint {
   order: number;
   kind: 'origin' | 'stop' | 'destination';
   minutesFromOrigin: number | null;
+  distanceFromOriginKm: number | string | null;
   latitude: number | null;
   longitude: number | null;
   /** False si el punto queda fuera del tramo buscado. */
@@ -117,6 +118,7 @@ export interface RoutePathSegment {
   /** True si sigue la carretera; false si es una línea recta de respaldo. */
   isRoad: boolean;
   inSegment: boolean;
+  distanceKm: number | string | null;
 }
 
 export interface TripRoutePath {
@@ -125,6 +127,21 @@ export interface TripRoutePath {
   durationMinutes: number | null;
   points: RoutePathPoint[];
   segments: RoutePathSegment[];
+  bus?: {
+    busId: number;
+    number: string;
+    plate: string;
+    brand: string | null;
+    model: string | null;
+    year: number | null;
+    origin: string | null;
+    passengerCapacity: number | null;
+    floors: number;
+    chassisBrand: string;
+    chassisNumber: string | null;
+    bodyBrand: string;
+    photoUrls: string[];
+  } | null;
 }
 
 /** Recorrido de un viaje (origen, paradas y destino) para dibujarlo en el mapa. */
