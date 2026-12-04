@@ -24,9 +24,10 @@ from app.modules.reservations.schemas import (
     PublicTripSeatsResponse,
     SeatAvailability,
     TripSeatsResponse,
+    TripRouteStop,
 )
 from app.modules.sales.models import Payment, PaymentMethod, PaymentStatus
-from app.modules.routes.models import Fare, Route, RouteType
+from app.modules.routes.models import City, Fare, Route, RouteType
 from app.modules.schedules.models import Frequency, RouteSheet, RouteSheetStatus
 from app.modules.accounts.models import Account
 from app.modules.staff.models import Staff, StaffPosition
@@ -419,15 +420,44 @@ def get_trip_seats(
         template.seats,
         key=lambda seat: (seat.floor, seat.number),
     )
-    fares = db.scalars(
-        select(Fare)
-        .where(
-            Fare.route_id == trip.frequency.route_id,
-            Fare.origin_city_id == origin_city_id,
-            Fare.destination_city_id == destination_city_id,
+    seat_types = sorted(
+        {seat.seat_type for seat in template.seats},
+        key=lambda seat_type: seat_type.value,
+    )
+    fares = [
+        PublicTripFare(
+            seatType=seat_type,
+            price=get_fare_price(
+                db,
+                trip.frequency.route_id,
+                origin_city_id,
+                destination_city_id,
+                next(seat for seat in template.seats if seat.seat_type == seat_type),
+            ),
         )
-        .order_by(Fare.seat_type)
-    ).all()
+        for seat_type in seat_types
+    ]
+    route = trip.frequency.route
+    route_stops = [
+        TripRouteStop(
+            cityId=route.origin_city_id,
+            cityName=db.get(City, route.origin_city_id).name,
+            distanceFromOriginKm=Decimal("0.00"),
+        ),
+        *[
+            TripRouteStop(
+                cityId=stop.city_id,
+                cityName=db.get(City, stop.city_id).name,
+                distanceFromOriginKm=stop.distance_from_origin_km,
+            )
+            for stop in sorted(route.stops, key=lambda item: item.stop_order)
+        ],
+        TripRouteStop(
+            cityId=route.destination_city_id,
+            cityName=db.get(City, route.destination_city_id).name,
+            distanceFromOriginKm=route.total_distance_km,
+        ),
+    ]
 
     return TripSeatsResponse(
         tripId=trip.id,
@@ -449,7 +479,9 @@ def get_trip_seats(
             )
             for seat in seats
         ],
-        fares=[PublicTripFare(seatType=fare.seat_type, price=fare.price) for fare in fares],
+        fares=fares,
+        routeStops=route_stops,
+        totalDistanceKm=route.total_distance_km,
     )
 
 
@@ -491,20 +523,9 @@ def get_public_trip_seats(
     availability = get_trip_seats(
         db, trip_id, origin_city_id, destination_city_id, release_expired=False
     )
-    fares = db.scalars(
-        select(Fare)
-        .join(Frequency, Frequency.route_id == Fare.route_id)
-        .join(Trip, Trip.frequency_id == Frequency.id)
-        .where(
-            Trip.id == trip_id,
-            Fare.origin_city_id == origin_city_id,
-            Fare.destination_city_id == destination_city_id,
-        )
-        .order_by(Fare.seat_type)
-    ).all()
     return PublicTripSeatsResponse(
         **availability.model_dump(exclude={"fares"}),
-        fares=[PublicTripFare(seatType=fare.seat_type, price=fare.price) for fare in fares],
+        fares=availability.fares,
     )
 
 
@@ -520,7 +541,7 @@ def get_fare_price(
     destination_city_id: int,
     seat: TemplateSeat,
 ) -> Decimal:
-    """Busca la tarifa del tramo según el tipo de asiento."""
+    """Busca la tarifa exacta; si falta, la calcula proporcionalmente por kilómetros."""
     fare = db.scalar(
         select(Fare).where(
             Fare.route_id == route_id,
@@ -530,12 +551,68 @@ def get_fare_price(
         )
     )
 
-    if fare is None:
+    if fare is not None:
+        return fare.price
+
+    route = db.get(Route, route_id)
+    if route is None:
         raise FareNotFoundError(
             f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
         )
 
-    return fare.price
+    city_order = get_route_city_order(route)
+    if (
+        origin_city_id not in city_order
+        or destination_city_id not in city_order
+    ):
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
+        )
+
+    kilometer = {
+        route.origin_city_id: Decimal("0.00"),
+        route.destination_city_id: route.total_distance_km or Decimal("0"),
+    }
+    for stop in sorted(route.stops, key=lambda item: item.stop_order):
+        kilometer[stop.city_id] = stop.distance_from_origin_km or Decimal("0")
+
+    if origin_city_id not in kilometer or destination_city_id not in kilometer:
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo."
+        )
+    traveled_km = abs(kilometer[destination_city_id] - kilometer[origin_city_id])
+    total_km = route.total_distance_km
+    full_fare = db.scalar(
+        select(Fare).where(
+            Fare.route_id == route_id,
+            Fare.origin_city_id == route.origin_city_id,
+            Fare.destination_city_id == route.destination_city_id,
+            Fare.seat_type == seat.seat_type,
+        )
+    )
+    if full_fare is None:
+        raise FareNotFoundError(
+            f"No hay una tarifa registrada para el asiento {seat.number} en este tramo "
+            "ni una tarifa completa para calcular una estimación."
+        )
+    if total_km is None or total_km <= 0:
+        start_index = city_order.index(origin_city_id)
+        end_index = city_order.index(destination_city_id)
+        traveled_segments = end_index - start_index
+        total_segments = len(city_order) - 1
+        provisional = (
+            full_fare.price
+            * Decimal(traveled_segments)
+            / Decimal(total_segments)
+        ).quantize(CENTS, rounding=ROUND_HALF_UP)
+        return provisional
+
+    provisional = (
+        full_fare.price
+        * traveled_km
+        / total_km
+    ).quantize(CENTS, rounding=ROUND_HALF_UP)
+    return provisional
 
 
 def calculate_discount(base_price: Decimal, category: PassengerCategory) -> Decimal:

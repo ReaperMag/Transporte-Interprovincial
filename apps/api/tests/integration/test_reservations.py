@@ -258,7 +258,8 @@ def test_public_seat_map_shows_segment_availability_and_fares_without_passenger_
     body = overlap.json()
     assert set(body) == {
         "tripId", "originCityId", "destinationCityId", "busTemplateId",
-        "floors", "rows", "columns", "seats", "fares",
+        "floors", "rows", "columns", "seats", "fares", "routeStops",
+        "totalDistanceKm",
     }
     assert all(
         set(seat) == {"seatId", "number", "floor", "row", "column", "seatType", "isAvailable"}
@@ -705,13 +706,14 @@ def test_rejects_invalid_segments(scenario):
     )
     assert reverse.status_code == 422
 
-    # Ambato - Loja no tiene una tarifa registrada.
-    without_fare = client.post(
+    # Ambato - Loja no tiene una tarifa registrada: usa el cálculo provisional.
+    provisional_fare = client.post(
         "/api/v1/reservations",
         json=reservation_payload(data, "ambato", "loja", [(1, passenger())]),
         headers=ORIGIN,
     )
-    assert without_fare.status_code == 422
+    assert provisional_fare.status_code == 201
+    assert provisional_fare.json()["seats"][0]["basePrice"] == "6.00"
 
 
 def test_direct_route_only_sells_from_its_origin(scenario):
