@@ -79,6 +79,14 @@ class TripStop(BaseModel):
     arrived_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("staff.id", ondelete="SET NULL")
     )
+    boarding_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    boarding_started_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL")
+    )
+    boarding_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    boarding_finished_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL")
+    )
 
     trip: Mapped[Trip] = relationship(back_populates="stops")
     city: Mapped[City] = relationship()

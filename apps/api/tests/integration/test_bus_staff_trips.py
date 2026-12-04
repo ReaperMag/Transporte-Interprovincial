@@ -534,6 +534,41 @@ def test_stop_arrivals_follow_the_route_and_are_recorded_once(bus_trip):
         assert all(row.arrival_at is not None and row.arrived_by_id is not None for row in rows)
 
 
+def test_stop_boarding_starts_and_finishes_at_an_arrived_subroute(bus_trip):
+    client, _, data = bus_trip
+    trip_url = f"{TRIPS_URL}/{data['trip_id']}"
+    login(client, DRIVER)
+    assert client.post(f"{trip_url}/boarding", headers=ORIGIN).status_code == 200
+    assert client.post(f"{trip_url}/start", headers=ORIGIN).status_code == 200
+    assert client.post(
+        f"{trip_url}/stops/arrival",
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    ).status_code == 200
+
+    start_url = f"{trip_url}/stops/boarding/start"
+    finish_url = f"{trip_url}/stops/boarding/finish"
+    started = client.post(
+        start_url,
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    )
+    assert started.status_code == 200, started.text
+    stop = started.json()["stops"][0]
+    assert stop["boardingStartedAt"] is not None
+    assert stop["boardingFinishedAt"] is None
+
+    finished = client.post(
+        finish_url,
+        json={"expectedNextStopOrder": 1},
+        headers=ORIGIN,
+    )
+    assert finished.status_code == 200, finished.text
+    stop = finished.json()["stops"][0]
+    assert stop["boardingStartedAt"] is not None
+    assert stop["boardingFinishedAt"] is not None
+
+
 def test_stop_arrival_requires_an_in_progress_trip(bus_trip):
     client, _, data = bus_trip
     login(client, DRIVER)

@@ -177,6 +177,46 @@ def register_next_stop_arrival(
     return service.build_trip_detail(db, trip)
 
 
+@router.post("/{trip_id}/stops/boarding/start", response_model=BusStaffTripDetail)
+def start_stop_boarding(
+    trip_id: int,
+    payload: TripStopArrivalRequest,
+    db: Annotated[Session, Depends(get_db)],
+    staff: Annotated[Staff, Depends(require_bus_staff)],
+    _: Annotated[None, Depends(validate_request_origin)],
+):
+    try:
+        trip = service.start_stop_boarding(
+            db,
+            staff,
+            trip_id,
+            payload.expectedNextStopOrder,
+        )
+    except service.BusStaffTripError as exc:
+        raise_trip_error(exc)
+    return service.build_trip_detail(db, trip)
+
+
+@router.post("/{trip_id}/stops/boarding/finish", response_model=BusStaffTripDetail)
+def finish_stop_boarding(
+    trip_id: int,
+    payload: TripStopArrivalRequest,
+    db: Annotated[Session, Depends(get_db)],
+    staff: Annotated[Staff, Depends(require_bus_staff)],
+    _: Annotated[None, Depends(validate_request_origin)],
+):
+    try:
+        trip = service.finish_stop_boarding(
+            db,
+            staff,
+            trip_id,
+            payload.expectedNextStopOrder,
+        )
+    except service.BusStaffTripError as exc:
+        raise_trip_error(exc)
+    return service.build_trip_detail(db, trip)
+
+
 @router.post("/{trip_id}/finish", response_model=BusStaffTripDetail)
 def finish_trip(
     trip_id: int,
