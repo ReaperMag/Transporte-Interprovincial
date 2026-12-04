@@ -29,7 +29,15 @@ export function QrScanner({ onCode, active, enabled }: QrScannerProps) {
   }, [onCode, enabled]);
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active) {
+      const videoElement = videoRef.current;
+      if (videoElement) {
+        const stream = videoElement.srcObject as MediaStream | null;
+        stream?.getTracks().forEach((track) => track.stop());
+        videoElement.srcObject = null;
+      }
+      return undefined;
+    }
 
     const videoElement = videoRef.current;
     let stream: MediaStream | null = null;
@@ -110,7 +118,7 @@ export function QrScanner({ onCode, active, enabled }: QrScannerProps) {
               : name === 'NotFoundError'
                 ? 'No se encontró una cámara disponible. Escribe el código del boleto a mano.'
                 : name === 'NotReadableError'
-                  ? 'La cámara está siendo utilizada por otra aplicación. Ciérrala o escribe el código a mano.'
+                ? 'La cámara no está disponible. Cierra pestañas o aplicaciones que puedan usarla, vuelve a activar el lector y, si persiste, escribe el código a mano.'
                   : 'No se pudo abrir la cámara. Revisa los permisos del navegador o escribe el código a mano.';
           setCameraError(message);
         }

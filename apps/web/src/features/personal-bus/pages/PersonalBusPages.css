@@ -114,6 +114,21 @@
 .personal-bus__manual button {
   flex-shrink: 0;
 }
+.personal-bus__stop-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  width: min(420px, 100%);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #dce6e7;
+}
+.personal-bus__stop-actions > .personal-bus__manual,
+.personal-bus__stop-actions > .oficinista-operations__button,
+.personal-bus__stop-actions > .oficinista-operations__button--secondary {
+  width: 100%;
+  box-sizing: border-box;
+}
 .personal-bus__scanner {
   position: relative;
   overflow: hidden;

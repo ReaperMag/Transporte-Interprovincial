@@ -107,6 +107,28 @@ export function registerNextStopArrival(
   );
 }
 
+export function startStopBoarding(
+  tripId: number,
+  expectedNextStopOrder: number,
+): Promise<TripDetail> {
+  return post(
+    `${API}/trips/${tripId}/stops/boarding/start`,
+    'No fue posible iniciar el abordaje de la parada.',
+    { expectedNextStopOrder },
+  );
+}
+
+export function finishStopBoarding(
+  tripId: number,
+  expectedNextStopOrder: number,
+): Promise<TripDetail> {
+  return post(
+    `${API}/trips/${tripId}/stops/boarding/finish`,
+    'No fue posible finalizar el abordaje de la parada.',
+    { expectedNextStopOrder },
+  );
+}
+
 export function finishTrip(tripId: number): Promise<TripDetail> {
   return post(`${API}/trips/${tripId}/finish`, 'No fue posible finalizar el viaje.');
 }
