@@ -10,40 +10,28 @@ from app.core.dependencies import get_current_account
 from app.core.permissions import require_office_staff
 from app.core.storage import resolve_upload
 from app.modules.accounts.models import Account, AccountType
-from app.modules.staff.models import Staff
-from app.modules.trips.models import Trip
 from app.modules.buses.models import Bus, BusPhoto
+from app.modules.staff.models import Staff
 from app.modules.trips import service
-from app.modules.trips.schemas import (
-    CityOption,
-    TripRoutePath,
-    TripSearchResult,
-)
+from app.modules.trips.models import Trip
+from app.modules.trips.schemas import CityOption, TripRoutePath, TripSearchResult
 
 
-router = APIRouter(
-    prefix="/trips",
-    tags=["Viajes"],
-)
+router = APIRouter(prefix="/trips", tags=["Viajes"])
 
 
 def require_passenger(
     account: Annotated[Account, Depends(get_current_account)],
 ) -> Account:
-    """
-    Permite consultar viajes desde una cuenta de pasajero.
-    """
     if account.account_type != AccountType.PASSENGER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Esta operación es exclusiva para pasajeros.",
         )
-
     return account
 
 
 def ensure_valid_travel_date(travel_date: date | None) -> None:
-    """Responde 422 si la fecha pedida ya pasó o supera el límite de anticipación."""
     if travel_date is None:
         return
     try:
@@ -67,13 +55,6 @@ def search_public_trips(
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
     travel_date: date | None = None,
 ):
-    """
-    Lista los viajes publicados sin necesidad de iniciar sesión.
-
-    Con travel_date devuelve solo los viajes de ese día; sin ella, los de hoy y
-    los seis días siguientes. Las salidas de hoy que ya pasaron se incluyen
-    marcadas con isPast para mostrarlas bloqueadas.
-    """
     if origin_city_id is not None and origin_city_id == destination_city_id:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -124,7 +105,6 @@ def get_public_trip_route_path(
     origin_city_id: Annotated[int | None, Query(gt=0)] = None,
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
 ):
-    """Recorrido del viaje (origen, paradas y destino) para dibujarlo en un mapa."""
     return _route_path_or_404(
         db,
         trip_id,
@@ -142,7 +122,6 @@ def get_trip_route_path(
     origin_city_id: Annotated[int | None, Query(gt=0)] = None,
     destination_city_id: Annotated[int | None, Query(gt=0)] = None,
 ):
-    """Igual que la versión pública, para pasajeros con sesión."""
     return _route_path_or_404(db, trip_id, origin_city_id, destination_city_id)
 
 
@@ -186,24 +165,15 @@ def get_trip_bus_photo(
         raise HTTPException(status_code=404, detail="Foto no encontrada.") from None
 
 
-@router.get(
-    "/cities",
-    response_model=list[CityOption],
-)
+@router.get("/cities", response_model=list[CityOption])
 def list_cities(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[Account, Depends(require_passenger)],
 ):
-    """
-    Devuelve las ciudades registradas.
-    """
     return service.get_cities(db)
 
 
-@router.get(
-    "/search",
-    response_model=list[TripSearchResult],
-)
+@router.get("/search", response_model=list[TripSearchResult])
 def search_available_trips(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[Account, Depends(require_passenger)],
@@ -213,14 +183,6 @@ def search_available_trips(
     end_date: date | None = None,
     include_past: bool = False,
 ):
-    """
-    Lista los viajes programados disponibles.
-
-    Sin filtros devuelve todos; el origen, el destino y el rango de fechas son
-    opcionales y sirven para reducir los resultados. Si include_past es True,
-    incluye también viajes pasados para poder identificarlos y bloquearlos.
-    """
-
     if (
         origin_city_id is not None
         and destination_city_id is not None
@@ -236,7 +198,6 @@ def search_available_trips(
             detail="La fecha final no puede ser anterior a la fecha inicial.",
         )
     ensure_valid_travel_date(travel_date)
-
     return service.search_trips(
         db=db,
         origin_city_id=origin_city_id,
@@ -247,10 +208,7 @@ def search_available_trips(
     )
 
 
-@router.get(
-    "/cities-for-sale",
-    response_model=list[CityOption],
-)
+@router.get("/cities-for-sale", response_model=list[CityOption])
 def list_office_cities(
     db: Annotated[Session, Depends(get_db)],
     staff: Annotated[Staff, Depends(require_office_staff)],
@@ -258,10 +216,7 @@ def list_office_cities(
     return service.get_cities_for_cooperative(db, staff.cooperative_id)
 
 
-@router.get(
-    "/search-for-sale",
-    response_model=list[TripSearchResult],
-)
+@router.get("/search-for-sale", response_model=list[TripSearchResult])
 def search_office_trips(
     db: Annotated[Session, Depends(get_db)],
     staff: Annotated[Staff, Depends(require_office_staff)],
@@ -274,6 +229,8 @@ def search_office_trips(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="El origen y el destino deben ser diferentes.",
         )
+    if travel_date is not None:
+        ensure_valid_travel_date(travel_date)
     return service.search_trips(
         db=db,
         origin_city_id=origin_city_id,

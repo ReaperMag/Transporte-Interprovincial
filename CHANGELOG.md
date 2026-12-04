@@ -9,6 +9,7 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- La confirmación de la reserva, «Mis reservas» y la página de pago muestran el desglose del precio de cada asiento: tarifa base, descuento con la categoría del pasajero y su porcentaje, y precio final, además del subtotal, el ahorro por descuentos y el total. Los valores son los que calcula la API (#122).
 - En viajes disponibles se puede elegir un viaje: la fila se resalta y a la derecha aparece un resumen con los detalles del viaje, el precio por tipo de asiento, la cantidad de boletos y el total estimado para pasajeros regulares, con el botón «Continuar con la reserva». Los descuentos de ley se aplican al registrar a los pasajeros. En tablet y celular el resumen va debajo de la lista, con una barra inferior que muestra el total. Aplica en la página principal y en el panel del pasajero (#101).
 
 ### Changed
@@ -20,6 +21,7 @@ y el proyecto sigue el [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- Las marcas de carrocería se muestran solo con el nombre de la marca, sin repetir «Carrocerías» (por ejemplo, «Cepeda»). Las marcas ya guardadas se corrigen al iniciar la API sin perder su relación con los buses, y la API quita esa palabra al crear o editar una marca (#105).
 - Un registro con una cédula nueva ya no la ocupa antes de verificar el correo. La cédula se asigna solo al verificar el correo o restablecer la contraseña; si varias cuentas sin verificar usan la misma cédula, se vincula la primera que verifique y las demás reciben un mensaje genérico. Las cuentas existentes conservan su vínculo (#92).
 
 ## [1.1.0-beta.1] - 2026-11-04

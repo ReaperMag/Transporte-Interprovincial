@@ -146,6 +146,7 @@ El frontend del pasajero incorpora las siguientes funcionalidades:
 - **Búsqueda de viajes:** consulta de ciudades, selección de origen, destino y fecha, y visualización de resultados disponibles.
 - **Selección de asientos:** consulta de disponibilidad por viaje, selección de asientos y registro de los datos de los pasajeros.
 - **Reservas:** creación, consulta del historial y cancelación según el estado de la reserva.
+- **Desglose del precio:** en la confirmación de la reserva, en «Mis reservas» y en la página de pago, cada asiento muestra la tarifa base, el descuento con la categoría del pasajero y su porcentaje, y el precio final; los asientos sin descuento muestran solo su precio. Al final se muestran el subtotal, el ahorro por descuentos y el total. Todos los valores vienen de la API, que es la que calcula los descuentos.
 - **Pagos:** consulta de información bancaria, registro de comprobantes de depósito o transferencia y carga de documentos para categorías con descuento.
 - **Seguimiento de pagos:** consulta de estados, historial y motivos de rechazo cuando corresponda.
 - **Boletos:** consulta de boletos emitidos, información del viaje, estado de vigencia y visualización del código QR.

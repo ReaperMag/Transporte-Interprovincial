@@ -556,6 +556,27 @@ Un día sin hoja de ruta publicada devuelve `200` con una lista vacía.
 | `GET /trips/public/search?travel_date=<ayer>` | `422` «No se pueden buscar viajes en fechas pasadas.» |
 | `GET /trips/search?travel_date=<hoy + 91>` | `422` «Solo se pueden buscar viajes hasta 90 días a partir de hoy.» |
 
+## Catálogo de chasis y carrocerías
+
+El administrador gestiona las marcas de chasis y de carrocería en
+`/api/v1/admin/vehicle-catalog` (`/chassis` y `/bodyworks`). Al iniciar, la API
+carga las marcas precargadas de `app/modules/vehicle_catalog/catalog_data.py` que
+falten.
+
+Las marcas de carrocería se guardan **solo con el nombre de la marca**, sin la
+palabra «Carrocerías» (por ejemplo, «Cepeda»):
+
+- Al crear o editar una marca de carrocería, la API quita «Carrocerías» del inicio
+  (plural, sin distinguir mayúsculas ni tildes). El singular «Carrocería» no se
+  toca. Si el nombre queda vacío, la respuesta es `422`.
+- Al iniciar, `normalize_bodywork_brand_names` corrige las marcas ya guardadas
+  antes de cargar el catálogo, para no crear duplicados. Si no existe otra marca
+  con el nombre limpio, renombra la marca y conserva su `id`, así que los buses
+  siguen vinculados. Si ya existe, le pasa los buses y elimina la marca con el
+  prefijo. También actualiza el nombre histórico del bus (`body_brand`) cuando
+  coincide exactamente con el nombre anterior. Se puede ejecutar varias veces sin
+  efectos adicionales.
+
 ## Validación de datos
 
 Los formularios de todos los paneles y la API revisan las mismas reglas. Las
