@@ -51,6 +51,7 @@ class Route(TenantModel):
     destination_city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
     route_type: Mapped[RouteType] = mapped_column(str_enum(RouteType))
     duration_minutes: Mapped[int | None]
+    total_distance_km: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     is_active: Mapped[bool] = mapped_column(default=True)
     bus_group_id: Mapped[int | None] = mapped_column(
         ForeignKey("bus_groups.id", ondelete="RESTRICT"), nullable=True
@@ -76,6 +77,7 @@ class RouteStop(BaseModel):
     stop_order: Mapped[int]
     # Minutos desde la salida, para mostrar la hora de cada parada en la hoja de ruta
     minutes_from_origin: Mapped[int | None]
+    distance_from_origin_km: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
 
     route: Mapped[Route] = relationship(back_populates="stops")
     city: Mapped[City] = relationship()

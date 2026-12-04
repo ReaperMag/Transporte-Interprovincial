@@ -63,6 +63,12 @@ class CityRead(RouteSchema):
 class RouteStopCreate(RouteSchema):
     city_id: int = Field(gt=0)
     minutes_from_origin: int = Field(gt=0)
+    distance_from_origin_km: Decimal | None = Field(
+        default=None,
+        gt=0,
+        max_digits=10,
+        decimal_places=2,
+    )
 
 
 class RouteStopRead(RouteSchema):
@@ -71,6 +77,7 @@ class RouteStopRead(RouteSchema):
     province: str
     stop_order: int
     minutes_from_origin: int
+    distance_from_origin_km: Decimal | None = None
 
 
 class CooperativeRouteCreate(RouteSchema):
@@ -78,6 +85,12 @@ class CooperativeRouteCreate(RouteSchema):
     origin_city_id: int = Field(gt=0)
     destination_city_id: int = Field(gt=0)
     duration_minutes: int = Field(ge=10, le=1440)
+    total_distance_km: Decimal | None = Field(
+        default=None,
+        gt=0,
+        max_digits=10,
+        decimal_places=2,
+    )
     stops: list[RouteStopCreate] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
@@ -98,6 +111,19 @@ class CooperativeRouteCreate(RouteSchema):
             raise ValueError(
                 "Las subrutas deben estar en orden y antes del tiempo total de llegada."
             )
+        distances = [stop.distance_from_origin_km for stop in self.stops]
+        if any(distance is None for distance in distances):
+            distances = []
+        if distances:
+            if self.total_distance_km is None:
+                raise ValueError("Indica la distancia total de la ruta.")
+            if any(
+                current >= following
+                for current, following in zip(distances, distances[1:], strict=False)
+            ) or any(distance >= self.total_distance_km for distance in distances):
+                raise ValueError(
+                    "Las paradas deben tener kilómetros crecientes y dentro de la distancia total."
+                )
         return self
 
 
@@ -152,6 +178,7 @@ class CooperativeRouteRead(RouteSchema):
     destination_city: str
     destination_province: str
     duration_minutes: int | None
+    total_distance_km: Decimal | None = None
     route_type: RouteType
     is_active: bool
     stops: list[RouteStopRead]
