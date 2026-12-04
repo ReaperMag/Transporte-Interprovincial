@@ -65,6 +65,10 @@ export function OficinistaSalePage() {
   const [cities, setCities] = useState<TripCity[]>([]);
   const [originCityId, setOriginCityId] = useState('');
   const [destinationCityId, setDestinationCityId] = useState('');
+  const [originProvince, setOriginProvince] = useState('');
+  const [originCanton, setOriginCanton] = useState('');
+  const [destinationProvince, setDestinationProvince] = useState('');
+  const [destinationCanton, setDestinationCanton] = useState('');
   const [travelDate, setTravelDate] = useState(today);
   const [trips, setTrips] = useState<TripSearchResult[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<TripSearchResult | null>(null);
@@ -104,6 +108,30 @@ export function OficinistaSalePage() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setSearching(true);
+    searchOfficeTrips({ travelDate: today })
+      .then((result) => {
+        if (active) setTrips(result.slice(0, 10));
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'No se pudieron cargar los viajes disponibles.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSearching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [today]);
+
   const selectedSeat = availability?.seats.find((seat) => seat.seatId === selectedSeatId) ?? null;
 
   const handleSearch = async (event: FormEvent<HTMLFormElement>) => {
@@ -117,18 +145,20 @@ export function OficinistaSalePage() {
     setReservation(null);
     setTickets([]);
     setPaymentComplete(false);
-    if (!originCityId || !destinationCityId || originCityId === destinationCityId) {
+    if (originCityId && destinationCityId && originCityId === destinationCityId) {
       setError('Selecciona ciudades diferentes para el origen y el destino.');
       return;
     }
     setSearching(true);
     try {
       setTrips(
-        await searchOfficeTrips({
-          originCityId: Number(originCityId),
-          destinationCityId: Number(destinationCityId),
-          travelDate,
-        }),
+        (
+          await searchOfficeTrips({
+            originCityId: originCityId ? Number(originCityId) : undefined,
+            destinationCityId: destinationCityId ? Number(destinationCityId) : undefined,
+            travelDate: travelDate || undefined,
+          })
+        ).slice(0, 10),
       );
     } catch (requestError) {
       setError(
@@ -141,6 +171,8 @@ export function OficinistaSalePage() {
 
   const handleSelectTrip = async (trip: TripSearchResult) => {
     setSelectedTrip(trip);
+    setOriginCityId(String(trip.originCityId));
+    setDestinationCityId(String(trip.destinationCityId));
     setAvailability(null);
     setSelectedSeatId(null);
     setReservation(null);
@@ -157,6 +189,27 @@ export function OficinistaSalePage() {
         requestError instanceof Error
           ? requestError.message
           : 'No se pudo consultar la disponibilidad del bus.',
+      );
+    } finally {
+      setLoadingSeats(false);
+    }
+  };
+
+  const reloadAvailability = async (nextOrigin: number, nextDestination: number) => {
+    if (!selectedTrip) return;
+    setLoadingSeats(true);
+    setError(null);
+    setSelectedSeatId(null);
+    setReservation(null);
+    try {
+      setAvailability(
+        await getOfficeTripSeats(selectedTrip.tripId, nextOrigin, nextDestination),
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'No se pudo consultar el tramo seleccionado.',
       );
     } finally {
       setLoadingSeats(false);
@@ -313,40 +366,137 @@ export function OficinistaSalePage() {
               className="oficinista-operations__form"
               onSubmit={(event) => void handleSearch(event)}
             >
-              <label>
-                Ciudad de origen
-                <select
-                  value={originCityId}
-                  onChange={(event) => setOriginCityId(event.target.value)}
-                  disabled={loadingCities || searching}
-                  required
-                >
-                  <option value="">Selecciona el origen</option>
-                  {cities.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name} · {city.province}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Ciudad de destino
-                <select
-                  value={destinationCityId}
-                  onChange={(event) => setDestinationCityId(event.target.value)}
-                  disabled={loadingCities || searching}
-                  required
-                >
-                  <option value="">Selecciona el destino</option>
-                  {cities
-                    .filter((city) => String(city.id) !== originCityId)
-                    .map((city) => (
-                      <option key={city.id} value={city.id}>
-                        {city.name} · {city.province}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <div className="oficinista-operations__location-grid">
+                <fieldset>
+                  <legend>Origen</legend>
+                  <label>
+                    Provincia
+                    <select
+                      value={originProvince}
+                      onChange={(event) => {
+                        setOriginProvince(event.target.value);
+                        setOriginCanton('');
+                        setOriginCityId('');
+                      }}
+                      disabled={loadingCities || searching}
+                    >
+                      <option value="">Todas las provincias</option>
+                      {[...new Set(cities.map((city) => city.province))]
+                        .sort((a, b) => a.localeCompare(b, 'es'))
+                        .map((province) => (
+                          <option key={province} value={province}>{province}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Cantón
+                    <select
+                      value={originCanton}
+                      onChange={(event) => {
+                        setOriginCanton(event.target.value);
+                        setOriginCityId('');
+                      }}
+                      disabled={loadingCities || searching || !originProvince}
+                    >
+                      <option value="">Todos los cantones</option>
+                      {[...new Set(
+                        cities
+                          .filter((city) => city.province === originProvince)
+                          .map((city) => city.canton)
+                          .filter((canton): canton is string => Boolean(canton)),
+                      )]
+                        .sort((a, b) => a.localeCompare(b, 'es'))
+                        .map((canton) => (
+                          <option key={canton} value={canton}>{canton}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Localidad
+                    <select
+                      value={originCityId}
+                      onChange={(event) => setOriginCityId(event.target.value)}
+                      disabled={loadingCities || searching}
+                    >
+                      <option value="">Todas las localidades</option>
+                      {cities
+                        .filter((city) =>
+                          (!originProvince || city.province === originProvince) &&
+                          (!originCanton || city.canton === originCanton) &&
+                          String(city.id) !== destinationCityId,
+                        )
+                        .map((city) => (
+                          <option key={city.id} value={city.id}>{city.name}</option>
+                        ))}
+                    </select>
+                  </label>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Destino</legend>
+                  <label>
+                    Provincia
+                    <select
+                      value={destinationProvince}
+                      onChange={(event) => {
+                        setDestinationProvince(event.target.value);
+                        setDestinationCanton('');
+                        setDestinationCityId('');
+                      }}
+                      disabled={loadingCities || searching}
+                    >
+                      <option value="">Todas las provincias</option>
+                      {[...new Set(cities.map((city) => city.province))]
+                        .sort((a, b) => a.localeCompare(b, 'es'))
+                        .map((province) => (
+                          <option key={province} value={province}>{province}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Cantón
+                    <select
+                      value={destinationCanton}
+                      onChange={(event) => {
+                        setDestinationCanton(event.target.value);
+                        setDestinationCityId('');
+                      }}
+                      disabled={loadingCities || searching || !destinationProvince}
+                    >
+                      <option value="">Todos los cantones</option>
+                      {[...new Set(
+                        cities
+                          .filter((city) => city.province === destinationProvince)
+                          .map((city) => city.canton)
+                          .filter((canton): canton is string => Boolean(canton)),
+                      )]
+                        .sort((a, b) => a.localeCompare(b, 'es'))
+                        .map((canton) => (
+                          <option key={canton} value={canton}>{canton}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Localidad
+                    <select
+                      value={destinationCityId}
+                      onChange={(event) => setDestinationCityId(event.target.value)}
+                      disabled={loadingCities || searching}
+                    >
+                      <option value="">Todas las localidades</option>
+                      {cities
+                        .filter((city) =>
+                          (!destinationProvince || city.province === destinationProvince) &&
+                          (!destinationCanton || city.canton === destinationCanton) &&
+                          String(city.id) !== originCityId,
+                        )
+                        .map((city) => (
+                          <option key={city.id} value={city.id}>{city.name}</option>
+                        ))}
+                    </select>
+                  </label>
+                </fieldset>
+              </div>
               <label>
                 Fecha de viaje
                 <input
@@ -357,8 +507,40 @@ export function OficinistaSalePage() {
                   required
                 />
               </label>
-              <button type="submit" disabled={loadingCities || searching || cities.length < 2}>
+              <button type="submit" disabled={loadingCities || searching}>
                 {searching ? 'Buscando...' : 'Buscar viajes'}
+              </button>
+              <button
+                type="button"
+                className="oficinista-operations__button--secondary"
+                disabled={searching}
+                onClick={() => {
+                  setOriginCityId('');
+                  setDestinationCityId('');
+                  setOriginProvince('');
+                  setOriginCanton('');
+                  setDestinationProvince('');
+                  setDestinationCanton('');
+                  setTravelDate(today);
+                  void (async () => {
+                    setSearching(true);
+                    try {
+                      setTrips(
+                        (await searchOfficeTrips({ travelDate: today })).slice(0, 10),
+                      );
+                    } catch (requestError) {
+                      setError(
+                        requestError instanceof Error
+                          ? requestError.message
+                          : 'No se pudieron cargar los viajes.',
+                      );
+                    } finally {
+                      setSearching(false);
+                    }
+                  })();
+                }}
+              >
+                Limpiar filtros
               </button>
             </form>
 
@@ -433,6 +615,72 @@ export function OficinistaSalePage() {
               {loadingSeats && <p role="status">Consultando asientos...</p>}
               {availability && (
                 <>
+                      {availability.routeStops.length > 0 && (
+                        <div className="passenger-trip-seats__segment-selectors">
+                          <label>
+                            Punto de subida
+                            <select
+                              value={originCityId}
+                              onChange={(event) => {
+                                const nextOrigin = Number(event.target.value);
+                                setOriginCityId(String(nextOrigin));
+                                const originIndex = availability.routeStops.findIndex(
+                                  (stop) => stop.cityId === nextOrigin,
+                                );
+                                const destinationIndex = availability.routeStops.findIndex(
+                                  (stop) => stop.cityId === Number(destinationCityId),
+                                );
+                                if (destinationIndex <= originIndex) {
+                                  const nextDestination =
+                                    availability.routeStops[
+                                      Math.min(availability.routeStops.length - 1, originIndex + 1)
+                                    ]?.cityId ?? nextOrigin;
+                                  setDestinationCityId(String(nextDestination));
+                                  void reloadAvailability(nextOrigin, nextDestination);
+                                } else {
+                                  void reloadAvailability(
+                                    nextOrigin,
+                                    Number(destinationCityId),
+                                  );
+                                }
+                              }}
+                            >
+                              {availability.routeStops.slice(0, -1).map((stop) => (
+                                <option key={stop.cityId} value={stop.cityId}>
+                                  {stop.cityName}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Punto de bajada
+                            <select
+                              value={destinationCityId}
+                              onChange={(event) => {
+                                const nextDestination = Number(event.target.value);
+                                setDestinationCityId(String(nextDestination));
+                                void reloadAvailability(Number(originCityId), nextDestination);
+                              }}
+                            >
+                              {availability.routeStops
+                                .filter(
+                                  (stop) =>
+                                    availability.routeStops.findIndex(
+                                      (item) => item.cityId === stop.cityId,
+                                    ) >
+                                    availability.routeStops.findIndex(
+                                      (item) => item.cityId === Number(originCityId),
+                                    ),
+                                )
+                                .map((stop) => (
+                                  <option key={stop.cityId} value={stop.cityId}>
+                                    {stop.cityName}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        </div>
+                      )}
                   <div
                     className="oficinista-operations__seat-grid"
                     style={{
