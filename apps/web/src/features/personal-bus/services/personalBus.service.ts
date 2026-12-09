@@ -92,6 +92,17 @@ export function startTrip(tripId: number): Promise<TripDetail> {
   return post(`${API}/trips/${tripId}/start`, 'No fue posible iniciar el viaje.');
 }
 
+export function registerNextStopArrival(
+  tripId: number,
+  expectedNextStopOrder: number,
+): Promise<TripDetail> {
+  return post(
+    `${API}/trips/${tripId}/stops/arrival`,
+    'No fue posible registrar la llegada a la parada.',
+    { expectedNextStopOrder },
+  );
+}
+
 export function finishTrip(tripId: number): Promise<TripDetail> {
   return post(`${API}/trips/${tripId}/finish`, 'No fue posible finalizar el viaje.');
 }

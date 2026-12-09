@@ -36,6 +36,81 @@
 .personal-bus .oficinista-operations__eyebrow a {
   color: inherit;
 }
+.personal-bus__tabs {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 12px;
+  border-bottom: 1px solid #d5d9d8;
+}
+.personal-bus__tabs button {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #33424b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.personal-bus__tabs button[aria-selected='true'] {
+  border-bottom-color: var(--coop-primary);
+  color: var(--coop-primary);
+}
+.personal-bus__tabs button:focus-visible {
+  outline: 2px solid var(--coop-primary);
+  outline-offset: 2px;
+}
+.personal-bus__stops > p {
+  margin-top: 0;
+}
+.personal-bus__stop-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.personal-bus__stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e2e0da;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.personal-bus__stop--next {
+  border-color: var(--coop-primary);
+}
+.personal-bus__stop-order {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8ecec;
+  font-weight: 700;
+}
+.personal-bus__stop > div {
+  flex: 1;
+}
+.personal-bus__stop p {
+  margin: 3px 0 0;
+}
+.personal-bus__stop small {
+  display: block;
+  margin-top: 3px;
+  color: #5b6670;
+}
+.personal-bus__status--arrived {
+  background: #dcfce7;
+  color: #166534;
+}
+.personal-bus__status--pending {
+  background: #fef3c7;
+  color: #92400e;
+}
 .personal-bus__manual button {
   flex-shrink: 0;
 }
